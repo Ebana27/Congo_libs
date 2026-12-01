@@ -53,6 +53,6 @@ Vérifications exécutées après les derniers ajustements :
 - `git diff --check` passe. Recherche ciblée : aucune référence Lucide, ni ancienne route `/telecharger/` dans l’application. `git status` ne montre que des modifications sous `App/`.
 - `npm uninstall lucide-react-native` a retiré la dépendance. npm signale toujours 6 vulnérabilités (3 modérées, 3 élevées); aucun `npm audit fix --force` lancé.
 
-Le 1er décembre 2026, l’upstream `origin/main` a été vérifié aligné sur `main` avant le commit. L’utilisateur a explicitement autorisé la mise à jour de ce Markdown et le push de `main`; garder le commit strictement limité à `App/`.
+Le 1er décembre 2026, l’upstream `origin/main` a été vérifié aligné sur `main` avant le commit. Le commit `3fff6e9` (`Refactor CongoLibs App UI and API alignment`) a été poussé avec succès de `main` vers `origin/main`; les 43 fichiers concernés étaient tous sous `App/`, et l’arbre de travail était propre après le push. Aucun fichier backend n’a été inclus.
 
 Limites non résolues : CORS Web côté backend; corps/réponses mobiles login/inscription absents du schéma; corps binaire du téléchargement non spécifié; aucun test d’authentification réelle, de téléchargement authentifié, de partage système ou de lecteur natif exécuté. La qualité responsive n’a pas été examinée par navigateur ou capture d’écran; les contraintes de l’environnement demandent de ne pas utiliser de navigateur pour valider sans demande explicite ou défaut signalé.
