@@ -4,14 +4,12 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 're
 import { Button, HelperText, Text, TextInput } from 'react-native-paper';
 import { colors, spacing } from '../../src/constants/themes';
 import { postCall } from '../../src/services/api/congolibsAPI';
-import ErrorModal from '../../src/components/shared/ErrorModal';
-import SuccessModal from '../../src/components/shared/SuccessModal';
+import { useToast } from '../../src/components/shared/ToastProvider';
 
 export default function ResetPassword() {
+  const showToast = useToast();
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState(null);
-  const [successMessage, setSuccessMessage] = useState(null);
   const [submitted, setSubmitted] = useState(false);
   const validEmail = /^\S+@\S+\.\S+$/.test(email.trim());
 
@@ -21,9 +19,9 @@ export default function ResetPassword() {
     setLoading(true);
     try {
       await postCall('/users/auth/password/reset/', { email: email.trim() });
-      setSuccessMessage('Un lien de réinitialisation a été envoyé à votre adresse email.');
+      showToast('Si cette adresse est enregistrée, un lien de réinitialisation sera envoyé par e-mail.');
     } catch (e) {
-      setErrorMessage(e.message || 'Une erreur est survenue.');
+      showToast(e.message || 'Une erreur est survenue.', 'error');
     } finally {
       setLoading(false);
     }
@@ -41,8 +39,6 @@ export default function ResetPassword() {
           <Button mode="contained" onPress={handleReset} loading={loading} disabled={loading} style={styles.primaryButton} contentStyle={styles.buttonContent}>Envoyer le lien</Button>
         </View>
       </ScrollView>
-      <ErrorModal visible={!!errorMessage} message={errorMessage} onClose={() => setErrorMessage(null)} />
-      <SuccessModal visible={!!successMessage} message={successMessage} onClose={() => { setSuccessMessage(null); setEmail(''); setSubmitted(false); }} />
     </KeyboardAvoidingView>
   );
 }

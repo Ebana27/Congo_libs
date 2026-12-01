@@ -1,20 +1,19 @@
 import { useRef, useState } from 'react';
-import { FlatList, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { FlatList, Image, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Button, Text } from 'react-native-paper';
 import { router } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { colors, spacing } from '../../src/constants/themes';
-import { BookStackIcon, SearchDownloadIcon, GlobeBookIcon } from '../../src/components/onboarding/OnboardingIllustrations';
-
 const ONBOARDING_DONE_KEY = 'congolibs_onboarding_done';
 const SLIDES = [
-  { key: '1', Icon: BookStackIcon, title: 'Ta bibliothèque, dans ta poche', text: 'Congolibs rassemble livres, annales du bac et sujets de concours dans une seule application, pensée pour les élèves et les étudiants.' },
-  { key: '2', Icon: SearchDownloadIcon, title: 'Cherche, découvre, télécharge', text: 'Retrouve tes matières grâce à une recherche simple. Télécharge tes documents et consulte-les même sans connexion.' },
-  { key: '3', Icon: GlobeBookIcon, title: 'Ton savoir, partout avec toi', text: 'Révise en classe, à la maison ou en déplacement. Tes favoris et tes téléchargements te suivent sur tous tes appareils.' },
+  { key: '1', image: require('../../assets/onboarding/onboarding-library.png'), imageLabel: 'Étudiante avec des livres et une bibliothèque numérique sur téléphone', title: 'Ta bibliothèque, dans ta poche', text: 'Congolibs rassemble livres, annales du bac et sujets de concours dans une seule application, pensée pour les élèves et les étudiants.' },
+  { key: '2', image: require('../../assets/onboarding/onboarding-search-download.png'), imageLabel: 'Téléphone avec une recherche de documents et un téléchargement', title: 'Cherche, découvre, télécharge', text: 'Retrouve tes matières grâce à une recherche simple. Télécharge tes documents et consulte-les même sans connexion.' },
+  { key: '3', image: require('../../assets/onboarding/onboarding-everywhere.png'), imageLabel: 'Étudiant en déplacement avec un livre et son téléphone', title: 'Ton savoir, partout avec toi', text: 'Révise en classe, à la maison ou en déplacement. Tes favoris et tes téléchargements te suivent sur tous tes appareils.' },
 ];
 
 export default function OnboardingIntro() {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  const imageSize = Math.min(width - 72, height * 0.36, 300);
   const listRef = useRef(null);
   const [index, setIndex] = useState(0);
   const finish = async () => {
@@ -32,8 +31,7 @@ export default function OnboardingIntro() {
     <View style={styles.container}>
       <Button mode="text" onPress={finish} style={styles.skip} accessibilityLabel="Passer l’introduction">Passer</Button>
       <FlatList ref={listRef} data={SLIDES} keyExtractor={(item) => item.key} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={onMomentumScrollEnd} accessibilityLabel="Présentation de Congolibs" renderItem={({ item }) => {
-        const IconCmp = item.Icon;
-        return <View style={[styles.slide, { width }]}><View style={styles.art}><IconCmp /></View><Text variant="headlineSmall" style={styles.title}>{item.title}</Text><Text variant="bodyLarge" style={styles.text}>{item.text}</Text></View>;
+        return <View style={[styles.slide, { width }]}><View style={[styles.art, { width: imageSize, height: imageSize }]}><Image source={item.image} style={styles.illustration} resizeMode="contain" accessible accessibilityLabel={item.imageLabel} /></View><Text variant="headlineSmall" style={styles.title}>{item.title}</Text><Text variant="bodyLarge" style={styles.text}>{item.text}</Text></View>;
       }} />
       <View style={styles.dots} accessibilityLabel={`Diapositive ${index + 1} sur ${SLIDES.length}`}>
         {SLIDES.map((slide, i) => <View key={slide.key} style={[styles.dot, i === index && styles.dotActive]} />)}
@@ -47,7 +45,8 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background, paddingBottom: spacing.xl },
   skip: { position: 'absolute', top: 54, right: spacing.md, zIndex: 2 },
   slide: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 36 },
-  art: { marginBottom: 40 },
+  art: { alignItems: 'center', justifyContent: 'center', marginBottom: 28 },
+  illustration: { width: '100%', height: '100%' },
   title: { color: colors.text, textAlign: 'center', marginBottom: spacing.md },
   text: { color: colors.textSecondary, textAlign: 'center', lineHeight: 25 },
   dots: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.lg },

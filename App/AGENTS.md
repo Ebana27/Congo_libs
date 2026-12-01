@@ -32,8 +32,7 @@ App/
 │   │   ├── shared/      #   réutilisables (ErrorModal, SuccessModal, Header…)
 │   │   ├── books/       #   livraison de contenus (BookCard, Filter, CollectionCard)
 │   │   ├── discovery/   #   Découverte (DiscoveryCard)
-│   │   ├── profil/      #   Profil (ConfirmModal)
-│   │   └── onboarding/  #   Onboarding (OnboardingIllustrations)
+│   │   └── profil/      #   Profil (ConfirmModal)
 │   ├── constants/       # themes.js, fonts.js
 │   ├── context/         # React Context (auth, thème…)
 │   ├── hooks/           # hooks personnalisés

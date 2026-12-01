@@ -5,6 +5,7 @@ import { PaperProvider } from 'react-native-paper';
 import { fontAssets } from '../src/constants/fonts';
 import { useFonts } from 'expo-font';
 import { paperTheme } from '../src/constants/paperTheme';
+import { ToastProvider } from '../src/components/shared/ToastProvider';
 
 export const unstable_settings = {
   initialRouteName: 'onboarding/index',
@@ -20,6 +21,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <PaperProvider theme={paperTheme}>
+        <ToastProvider>
         <StatusBar style="dark" backgroundColor="transparent" translucent={true} />
         <Stack
           screenOptions={{
@@ -33,10 +35,12 @@ export default function RootLayout() {
           <Stack.Screen name="auth/login" />
           <Stack.Screen name="auth/signup" />
           <Stack.Screen name="auth/resetpwd" />
+          <Stack.Screen name="auth/change-password" />
           <Stack.Screen name="document/[id]" />
           <Stack.Screen name="reader" />
           <Stack.Screen name="(tabs)" />
         </Stack>
+        </ToastProvider>
       </PaperProvider>
     </SafeAreaProvider>
   );

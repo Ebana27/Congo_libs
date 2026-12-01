@@ -4,10 +4,10 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 're
 import { Button, Checkbox, HelperText, Text, TextInput } from 'react-native-paper';
 import { colors, spacing } from '../../src/constants/themes';
 import { register } from '../../src/services/api/congolibsAPI';
-import ErrorModal from '../../src/components/shared/ErrorModal';
-import SuccessModal from '../../src/components/shared/SuccessModal';
+import { useToast } from '../../src/components/shared/ToastProvider';
 
 export default function Signup() {
+  const showToast = useToast();
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -16,8 +16,6 @@ export default function Signup() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState(null);
-  const [successMessage, setSuccessMessage] = useState(null);
   const [submitted, setSubmitted] = useState(false);
   const validEmail = /^\S+@\S+\.\S+$/.test(email.trim());
 
@@ -27,9 +25,10 @@ export default function Signup() {
     setLoading(true);
     try {
       await register({ username: username.trim(), email: email.trim(), password1: password, password2: confirmPassword });
-      setSuccessMessage('Compte créé avec succès. Vous pouvez maintenant vous connecter.');
+      showToast('Compte créé. Consultez votre e-mail si une confirmation vous est demandée.');
+      router.replace('/auth/login');
     } catch (e) {
-      setErrorMessage(e.message || 'Une erreur est survenue.');
+      showToast(e.message || 'Une erreur est survenue.', 'error');
     } finally {
       setLoading(false);
     }
@@ -56,8 +55,6 @@ export default function Signup() {
           <View style={styles.footer}><Text variant="bodyMedium" style={styles.subtitle}>Déjà un compte ?</Text><Link href="/auth/login" asChild><Button mode="text">Se connecter</Button></Link></View>
         </View>
       </ScrollView>
-      <ErrorModal visible={!!errorMessage} message={errorMessage} onClose={() => setErrorMessage(null)} />
-      <SuccessModal visible={!!successMessage} message={successMessage} onClose={() => { setSuccessMessage(null); router.replace('/auth/login'); }} />
     </KeyboardAvoidingView>
   );
 }

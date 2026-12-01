@@ -5,16 +5,14 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 're
 import { Button, HelperText, Text, TextInput } from 'react-native-paper';
 import { colors, spacing } from '../../src/constants/themes';
 import { login } from '../../src/services/api/congolibsAPI';
-import ErrorModal from '../../src/components/shared/ErrorModal';
-import SuccessModal from '../../src/components/shared/SuccessModal';
+import { useToast } from '../../src/components/shared/ToastProvider';
 
 export default function Login() {
+  const showToast = useToast();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState(null);
-  const [successMessage, setSuccessMessage] = useState(null);
   const [submitted, setSubmitted] = useState(false);
   const usernameError = submitted && !username.trim();
   const passwordError = submitted && !password;
@@ -25,9 +23,10 @@ export default function Login() {
     setLoading(true);
     try {
       await login(username.trim(), password);
-      setSuccessMessage('Connexion réussie. Bienvenue dans votre bibliothèque.');
+      showToast('Connexion réussie. Bienvenue dans votre bibliothèque.');
+      router.replace('/(tabs)');
     } catch (e) {
-      setErrorMessage(e.message || 'Identifiants invalides.');
+      showToast(e.message || 'Identifiants invalides.', 'error');
     } finally {
       setLoading(false);
     }
@@ -52,8 +51,6 @@ export default function Login() {
           <View style={styles.footer}><Text variant="bodyMedium" style={styles.subtitle}>Pas encore de compte ?</Text><Link href="/auth/signup" asChild><Button mode="text">Créer un compte</Button></Link></View>
         </View>
       </ScrollView>
-      <ErrorModal visible={!!errorMessage} message={errorMessage} onClose={() => setErrorMessage(null)} />
-      <SuccessModal visible={!!successMessage} message={successMessage} onClose={() => { setSuccessMessage(null); setUsername(''); setPassword(''); router.replace('/(tabs)'); }} />
     </KeyboardAvoidingView>
   );
 }

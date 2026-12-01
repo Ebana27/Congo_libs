@@ -126,7 +126,7 @@ export default function ArcAddMenu({ open = false, onRequestClose }) {
         toValue: open ? 1 : 0,
         duration: open ? 620 : 220,
         easing: open ? EASE : Easing.in(Easing.quad),
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== 'web',
       })
     );
 
@@ -161,14 +161,14 @@ export default function ArcAddMenu({ open = false, onRequestClose }) {
       toValue: 1,
       duration: 240,
       easing: Easing.out(Easing.quad),
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== 'web',
     }).start();
     if (toastTimer.current) clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => {
       Animated.timing(toastProgress, {
         toValue: 0,
         duration: 200,
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== 'web',
       }).start(({ finished }) => {
         if (finished) setToast(null);
       });
