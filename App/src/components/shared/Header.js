@@ -1,78 +1,30 @@
-import { Bell } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, fonts, typography } from '../../constants/themes';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { Appbar } from 'react-native-paper';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-// TODO : brancher sur le vrai compteur renvoyé par l'API.
-const NOTIFICATIONS_COUNT = 3;
+import { colors, fonts } from '../../constants/themes';
 
-export default function Header({ title, notificationCount = NOTIFICATIONS_COUNT }) {
-  const count = Math.max(0, Number(notificationCount) || 0);
-  const badge = count > 99 ? '99+' : String(count);
-
+export default function Header({ title }) {
   return (
-    <SafeAreaView edges={['top']} style={styles.safeArea}>
-      <View style={styles.container}>
-        <Text style={styles.title}>{title}</Text>
-        <Pressable
-          accessibilityLabel={
-            count > 0 ? `Notifications, ${count} non lues` : 'Notifications'
-          }
-          hitSlop={8}
-          style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
+    <SafeAreaView edges={['top']} style={{ backgroundColor: colors.background }}>
+      <Appbar.Header mode="small" elevated={false} style={{ backgroundColor: colors.background }}>
+        <Appbar.Content
+          title={title}
+          titleStyle={{
+            color: colors.text,
+            fontFamily: fonts.poppinsSemiBold,
+            fontSize: 18,
+          }}
+        />
+        <Appbar.Action
+          accessibilityLabel="Ouvrir les notifications"
+          icon={({ color, size }) => (
+            <MaterialCommunityIcons name="bell-outline" color={color} size={size} />
+          )}
           onPress={() => router.push('/notifications')}
-        >
-          <Bell size={22} color={colors.text} />
-          {count > 0 ? (
-            <View style={styles.badge} pointerEvents="none">
-              <Text style={styles.badgeText} numberOfLines={1}>
-                {badge}
-              </Text>
-            </View>
-          ) : null}
-        </Pressable>
-      </View>
+        />
+      </Appbar.Header>
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  safeArea: {
-    backgroundColor: colors.background,
-  },
-  container: {
-    height: 56,
-    paddingHorizontal: 20,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  title: {
-    ...typography.title,
-  },
-  iconButton: {
-    padding: 4,
-  },
-  badge: {
-    position: 'absolute',
-    top: -3,
-    right: -3,
-    minWidth: 18,
-    height: 18,
-    borderRadius: 9,
-    paddingHorizontal: 5,
-    backgroundColor: colors.danger,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  badgeText: {
-    fontFamily: fonts.poppinsSemiBold,
-    fontSize: 10,
-    lineHeight: 13,
-    color: colors.surface,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-});

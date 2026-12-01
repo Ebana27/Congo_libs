@@ -1,6 +1,7 @@
 // src/components/shared/Toast.js
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { View, Text, StyleSheet } from 'react-native';
-import { CheckCircle2, XCircle } from 'lucide-react-native';
+
 import { colors, typography } from '../../constants/themes';
 
 // Composant simple pour afficher un message de succès ou d'erreur
@@ -12,9 +13,9 @@ export default function Toast({ type = 'success', message }) {
   return (
     <View style={[styles.container, isSuccess ? styles.success : styles.error]}>
       {isSuccess ? (
-        <CheckCircle2 size={20} color={colors.primaryDark} />
+        <MaterialCommunityIcons name="check-circle-outline" size={20} color={colors.primaryDark} />
       ) : (
-        <XCircle size={20} color={colors.danger} />
+        <MaterialCommunityIcons name="close-circle-outline" size={20} color={colors.danger} />
       )}
       <Text style={[styles.text, isSuccess ? styles.successText : styles.errorText]}>
         {message}

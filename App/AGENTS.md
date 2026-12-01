@@ -3,10 +3,11 @@
 Instructions pour les agents de code / collaborateurs travaillant sur l'application mobile.
 
 ## Projet
-@AGENTS : Use './API_DOC.md' for to Access the API documentation.
+- **Référence API :** `https://ledevfreelance.pythonanywhere.com/api/docs/` et son schéma OpenAPI `https://ledevfreelance.pythonanywhere.com/api/schema/?format=json`. `API_DOC.md` contient des notes historiques ; confirmer les routes et méthodes dans le schéma en ligne avant toute modification.
 - **Stack :** Expo SDK 57, React Native 0.86, React 19.2, **JavaScript** (pas de TypeScript).
 - **Navigation :** expo-router. Chaque fichier du dossier `app/` est une route.
-- **Icônes :** `lucide-react-native`.
+- **UI :** `react-native-paper` 5.x, thème Material 3 dans `src/constants/paperTheme.js`.
+- **Icônes :** `MaterialCommunityIcons` depuis `@expo/vector-icons`; ne pas ajouter de nouveaux imports `lucide-react-native`.
 - **Safe area :** `react-native-safe-area-context`.
 
 ## Structure
@@ -53,8 +54,8 @@ App/
 2. Toujours importer les couleurs et la typographie depuis `src/constants/themes.js`.
 3. Ajouter un écran = créer un fichier dans `app/` + le déclarer dans le layout concerné.
 4. Polices : placer les `.ttf` dans `assets/fonts/` puis les enregistrer via `src/constants/fonts.js`.
-5. Icônes : utiliser `lucide-react-native`, taille/color passées en props.
-6. Composants : les mettre dans `src/components/<feature>/` (jamais directement dans `src/components/`).
+5. Utiliser les composants React Native Paper et le thème partagé pour les contrôles, formulaires, cartes et dialogues. Garder les composants spécifiques à CongoLibs dans `src/components/<feature>/`.
+6. Icônes : utiliser `MaterialCommunityIcons` depuis `@expo/vector-icons`, avec tailles et couleurs explicites.
 7. Assets : les ranger par feature dans `assets/<feature>/` (ex. `assets/onboarding/`).
 8. Pas de commentaires dans le code sauf demande explicite de l'utilisateur.
 9. Pas de fichiers générés (`.expo/`, `node_modules/`) : ils sont dans `.gitignore`.

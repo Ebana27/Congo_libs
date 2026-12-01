@@ -9,6 +9,8 @@ const API_URL = (
   process.env.EXPO_PUBLIC_API_URL ||
   "https://ledevfreelance.pythonanywhere.com/api/v1"
 ).replace(/\/$/, "");
+const API_ORIGIN = API_URL.match(/^https?:\/\/[^/]+/i)?.[0] || API_URL.replace(/\/api\/v1$/i, "");
+const MOBILE_API_URL = `${API_ORIGIN}/api/mobile`;
 
 console.log("[API] URL utilisée :", API_URL);
 
@@ -111,8 +113,7 @@ client.interceptors.response.use(
       logWarn(
         "API",
         `401 sur ${error.config?.url} — la session est invalidée. ` +
-          "Si l'URL est /users/auth/login-mobile/ : cet endpoint n'existe pas côté backend, " +
-          "donc aucun jeton n'est jamais obtenu et Authorization n'est jamais envoyé."
+          "Vérifier que le jeton est valide et que l'en-tête Authorization utilise le préfixe Token."
       );
       await clearSession();
     }
@@ -269,7 +270,7 @@ export const downloadDocument = async (id, nom) => {
   logStep('ouverture document', {
     id,
     nom,
-    url: `${API_URL}/documents/${encodeURIComponent(id)}/telecharger/`,
+    url: `${MOBILE_API_URL}/documents/${encodeURIComponent(id)}/download/`,
     jeton: token ? `présent (${token.length} car.)` : 'ABSENT',
   });
 
@@ -284,8 +285,8 @@ export const downloadDocument = async (id, nom) => {
   let res;
   try {
     res = await fetch(
-      `${API_URL}/documents/${encodeURIComponent(id)}/telecharger/`,
-      { method: "POST", headers, signal: controller?.signal }
+      `${MOBILE_API_URL}/documents/${encodeURIComponent(id)}/download/`,
+      { method: "GET", headers, signal: controller?.signal }
     );
   } catch (e) {
     logError('LECTURE', `requête impossible (${e.name})`, e.message);
@@ -318,17 +319,14 @@ export const downloadDocument = async (id, nom) => {
     if (res.status === 401) {
       logWarn(
         'LECTURE',
-        '401 — le backend refuse la requête. Cause probable : aucun header Token envoyé, ou TokenAuth absent côté API (SessionAuthentication seulement).'
+        '401 — le téléchargement exige tokenAuth; vérifier le jeton et le préfixe Token de Authorization.'
       );
     } else if (res.status === 403) {
-      logWarn('LECTURE', '403 — accès refusé, ou CSRF manquant sur une authentification par cookie.');
+      logWarn('LECTURE', '403 — le serveur refuse le téléchargement pour cette session.');
     } else if (res.status === 404) {
       logWarn('LECTURE', '404 — id inconnu ou ce n’est pas un UUID valide (l’URL attend un uuid).');
     } else if (res.status === 502) {
-      logWarn(
-        'LECTURE',
-        '502 — le backend a reach Google Drive et a échoué : variable GOOGLE_SERVICE_ACCOUNT_JSON absente/incorrecte, ou lien_telechargement qui n’est pas un ID Drive, ou fichier non partagé avec le compte de service.'
-      );
+      logWarn('LECTURE', '502 — erreur serveur lors de la préparation du téléchargement.');
     }
 
     // On masque les détails techniques/backends (clés Google, stack…) à l'utilisateur.

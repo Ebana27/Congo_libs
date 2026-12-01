@@ -1,319 +1,175 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { FlatList, StyleSheet, View } from 'react-native';
 import {
   ActivityIndicator,
-  FlatList,
-  Pressable,
-  StatusBar,
-  StyleSheet,
+  Button,
+  Card,
+  Dialog,
+  Portal,
+  Searchbar,
+  SegmentedButtons,
   Text,
-  TextInput,
-  View,
-} from 'react-native';
+} from 'react-native-paper';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
-import { ArrowLeft, SearchX, Sparkles } from 'lucide-react-native';
-import { colors, fonts, typography } from '../src/constants/themes';
+import { colors } from '../src/constants/themes';
 import BookCard from '../src/components/books/BookCard';
-import ErrorModal from '../src/components/shared/ErrorModal';
 import { getDocuments } from '../src/services/api/congolibsAPI';
 
-const placeholder = require('../assets/images/home/placeholder-book.png');
-
 const TYPES = [
-  { id: '', label: 'Tous' },
-  { id: 'livre', label: 'Livres' },
-  { id: 'concours', label: 'Concours' },
-  { id: 'bac', label: 'BAC' },
+  { value: '', label: 'Tous' },
+  { value: 'livre', label: 'Livres' },
+  { value: 'concours', label: 'Concours' },
+  { value: 'bac', label: 'BAC' },
 ];
-
 const asText = (value) => (Array.isArray(value) ? value[0] : value);
 
 export default function SearchScreen() {
   const params = useLocalSearchParams();
   const initialQuery = asText(params.q) || '';
   const initialType = asText(params.type) || '';
-
   const [input, setInput] = useState(initialQuery);
   const [query, setQuery] = useState(initialQuery);
-  const [type, setType] = useState(initialType);
-  const [results, setResults] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [type, setType] = useState(TYPES.some((item) => item.value === initialType) ? initialType : '');
+  const [documents, setDocuments] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [aiVisible, setAiVisible] = useState(false);
 
-  const runSearch = useCallback(async (term, wantedType) => {
-    const value = String(term || '').trim();
+  const loadDocuments = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const queryParams = { q: value };
-      if (wantedType) queryParams.type = wantedType;
-      const data = await getDocuments(queryParams);
-      setResults(Array.isArray(data) ? data : []);
+      const data = await getDocuments();
+      setDocuments(Array.isArray(data) ? data.filter((item) => item && item.delete !== true) : []);
     } catch (e) {
-      setResults([]);
+      setDocuments([]);
       setError(e.message || 'Recherche impossible pour le moment.');
     } finally {
       setLoading(false);
     }
   }, []);
 
-  // Recherche initiale (arrivée depuis l'Accueil ou la Découverte) + à chaque
-  // changement de filtre. Le texte tapé n'est pris qu'à la validation.
   useEffect(() => {
-    runSearch(query, type);
-  }, [runSearch, query, type]);
+    loadDocuments();
+  }, [loadDocuments]);
 
-  const submit = () => {
-    const value = input.trim();
-    setInput('');
-    setQuery(value);
-  };
+  useEffect(() => {
+    setInput(initialQuery);
+    setQuery(initialQuery);
+  }, [initialQuery]);
+
+  useEffect(() => {
+    setType(TYPES.some((item) => item.value === initialType) ? initialType : '');
+  }, [initialType]);
+
+  const results = useMemo(() => {
+    const term = query.trim().toLocaleLowerCase('fr-FR');
+    return documents.filter((document) => {
+      const matchesType = !type || document.type === type;
+      const matchesTerm = !term || String(document.nom || '').toLocaleLowerCase('fr-FR').includes(term);
+      return matchesType && matchesTerm;
+    });
+  }, [documents, query, type]);
+
+  const submit = () => setQuery(input.trim());
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <StatusBar style="dark" backgroundColor="transparent" translucent={true} />
-
-      <View style={styles.topBar}>
-        <Pressable
+      <View style={styles.header}>
+        <Button
+          compact
+          icon="arrow-left"
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/library'))}
-          style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
-          hitSlop={12}
-          accessibilityRole="button"
-          accessibilityLabel="Retour"
         >
-          <ArrowLeft size={22} color={colors.text} />
-        </Pressable>
-        <Text style={styles.topTitle} numberOfLines={1}>
-          Recherche
-        </Text>
-        <View style={styles.backButton} />
+          Retour
+        </Button>
+        <Text variant="titleLarge">Recherche</Text>
+        <View style={styles.headerSpacer} />
       </View>
-
-      {/* Barre de recherche + option recherche IA */}
-      <View style={styles.searchRow}>
-        <View style={styles.searchField}>
-          <TextInput
-            style={styles.input}
-            placeholder="Rechercher un cours, une annale..."
-            placeholderTextColor={colors.textSecondary}
-            value={input}
-            onChangeText={setInput}
-            autoFocus={!initialQuery}
-            returnKeyType="search"
-            onSubmitEditing={submit}
-          />
-        </View>
-
-        <Pressable
-          style={({ pressed }) => [styles.aiButton, pressed && styles.pressed]}
-          onPress={() => setAiVisible(true)}
-          hitSlop={6}
-          accessibilityRole="button"
-          accessibilityLabel="Recherche IA, bientôt disponible"
-        >
-          <Sparkles size={19} color={colors.primaryDark} />
-        </Pressable>
+      <Searchbar
+        placeholder="Rechercher un cours, une annale…"
+        value={input}
+        onChangeText={setInput}
+        onSubmitEditing={submit}
+        onIconPress={submit}
+        returnKeyType="search"
+        style={styles.search}
+      />
+      <View style={styles.actions}>
+        <SegmentedButtons value={type} onValueChange={setType} buttons={TYPES} style={styles.segments} />
+        <Button mode="outlined" icon="creation-outline" onPress={() => setAiVisible(true)}>
+          IA
+        </Button>
       </View>
-
-      {/* Filtres par type */}
-      <View style={styles.filtersWrapper}>
-        <View style={styles.filters}>
-          {TYPES.map((item) => {
-            const active = type === item.id;
-            return (
-              <Pressable
-                key={item.id || 'all'}
-                onPress={() => setType(item.id)}
-                style={({ pressed }) => [
-                  styles.chip,
-                  active && styles.chipActive,
-                  pressed && !active && styles.pressed,
-                ]}
-              >
-                <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                  {item.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
-
       {loading ? (
         <View style={styles.state}>
-          <ActivityIndicator color={colors.primaryDark} size="large" />
-          <Text style={styles.stateText}>Recherche en cours...</Text>
+          <ActivityIndicator size="large" animating color={colors.primary} />
+          <Text variant="bodyMedium" style={styles.muted}>Chargement des documents…</Text>
         </View>
       ) : error ? (
-        <View style={styles.state}>
-          <SearchX size={38} color={colors.border} />
-          <Text style={styles.stateTitle}>Recherche indisponible</Text>
-          <Text style={styles.stateText}>{error}</Text>
-        </View>
+        <Card mode="outlined" style={styles.state}>
+          <MaterialCommunityIcons name="cloud-alert-outline" size={36} color={colors.primary} />
+          <Text variant="titleMedium">Recherche indisponible</Text>
+          <Text variant="bodyMedium" style={styles.muted}>{error}</Text>
+          <Button onPress={loadDocuments}>Réessayer</Button>
+        </Card>
       ) : (
         <FlatList
           data={results}
-          keyExtractor={(item, index) => item?.id || String(index)}
+          keyExtractor={(item, index) => String(item?.id ?? index)}
           numColumns={2}
           columnWrapperStyle={styles.row}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          ListHeaderComponent={
-            <Text style={styles.count}>
-              {results.length} résultat{results.length > 1 ? 's' : ''}
-              {query ? ` pour « ${query} »` : ''}
+          ListHeaderComponent={(
+            <Text variant="bodyMedium" style={styles.count}>
+              {results.length} résultat{results.length > 1 ? 's' : ''}{query ? ` pour « ${query} »` : ''}
+              {' · filtrés sur les documents reçus'}
             </Text>
-          }
-          renderItem={({ item }) => (
-            <BookCard id={item.id} name={item.nom} image={placeholder} size="large" />
           )}
-          ListEmptyComponent={
-            <View style={styles.state}>
-              <SearchX size={38} color={colors.border} />
-              <Text style={styles.stateTitle}>Aucun résultat</Text>
-              <Text style={styles.stateText}>
-                Essaie un autre mot-clé ou change de filtre.
-              </Text>
+          renderItem={({ item }) => (
+            <BookCard id={item.id} name={item.nom || 'Document sans titre'} size="large" />
+          )}
+          ListEmptyComponent={(
+            <View style={styles.empty}>
+              <MaterialCommunityIcons name="magnify" size={38} color={colors.primary} />
+              <Text variant="titleMedium">Aucun résultat</Text>
+              <Text variant="bodyMedium" style={styles.muted}>Essaie un autre mot-clé ou change de filtre.</Text>
             </View>
-          }
+          )}
         />
       )}
-
-      <ErrorModal
-        visible={aiVisible}
-        title="Bientôt disponible"
-        message="La recherche IA n'est pas encore disponible sur Congolibs. Utilisez la recherche classique pour le moment."
-        buttonText="J'ai compris"
-        onClose={() => setAiVisible(false)}
-      />
+      <Portal>
+        <Dialog visible={aiVisible} onDismiss={() => setAiVisible(false)}>
+          <Dialog.Title>Bientôt disponible</Dialog.Title>
+          <Dialog.Content>
+            <Text variant="bodyMedium">
+              La recherche IA n&apos;est pas encore disponible sur Congolibs. Utilise la recherche classique pour le moment.
+          </Text>
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button onPress={() => setAiVisible(false)}>J’ai compris</Button>
+          </Dialog.Actions>
+        </Dialog>
+      </Portal>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.surface,
-  },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 4,
-    paddingBottom: 12,
-  },
-  backButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primaryLight,
-  },
-  topTitle: {
-    ...typography.subtitle,
-    fontSize: 18,
-    flexShrink: 1,
-  },
-
-  // Recherche
-  searchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 16,
-  },
-  searchField: {
-    flex: 1,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-  },
-  input: {
-    ...typography.body,
-    fontSize: 15,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    color: colors.text,
-  },
-  aiButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.primaryDark,
-    backgroundColor: colors.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  // Filtres
-  filtersWrapper: {
-    marginTop: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  filters: {
-    flexDirection: 'row',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingBottom: 12,
-  },
-  chip: {
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-  },
-  chipActive: {
-    backgroundColor: colors.primaryDark,
-    borderColor: colors.primaryDark,
-  },
-  chipText: {
-    fontFamily: fonts.poppinsMedium,
-    fontSize: 13,
-    color: colors.textSecondary,
-  },
-  chipTextActive: {
-    fontFamily: fonts.poppinsSemiBold,
-    color: colors.surface,
-  },
-
-  // Résultats
-  count: {
-    ...typography.caption,
-    fontSize: 12,
-    marginBottom: 12,
-  },
-  listContent: {
-    paddingHorizontal: 16,
-    paddingBottom: 32,
-  },
-  row: {
-    justifyContent: 'space-between',
-    marginBottom: 18,
-  },
-  state: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 60,
-    paddingHorizontal: 32,
-    gap: 8,
-  },
-  stateTitle: {
-    ...typography.subtitle,
-    fontSize: 16,
-  },
-  stateText: {
-    ...typography.caption,
-    textAlign: 'center',
-  },
-  pressed: {
-    opacity: 0.7,
-  },
+  container: { flex: 1, backgroundColor: colors.background, paddingHorizontal: 16 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 },
+  headerSpacer: { width: 66 },
+  search: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, marginVertical: 8 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 8 },
+  segments: { flex: 1 },
+  state: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, padding: 22, backgroundColor: colors.surface, borderColor: colors.border },
+  muted: { color: colors.textSecondary, textAlign: 'center' },
+  row: { justifyContent: 'space-between', marginBottom: 16 },
+  list: { paddingBottom: 24 },
+  count: { marginVertical: 14, color: colors.textSecondary },
+  empty: { alignItems: 'center', gap: 8, padding: 25, marginTop: 24 },
 });

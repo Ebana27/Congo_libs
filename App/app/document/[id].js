@@ -1,72 +1,51 @@
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Image,
-  ImageBackground,
-  Pressable,
-  ScrollView,
-  Share,
-  StatusBar,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ScrollView, Share, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Appbar, Button, Card, Chip, IconButton, Snackbar, Surface, Text } from 'react-native-paper';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Sharing from 'expo-sharing';
-import { BlurView } from 'expo-blur';
-import { LinearGradient } from 'expo-linear-gradient';
-import {
-  ArrowLeft,
-  BookOpen,
-  CalendarDays,
-  Download,
-  Heart,
-  Share2,
-  Star,
-  Tag,
-} from 'lucide-react-native';
-import { colors, typography, fonts } from '../../src/constants/themes';
+
+import { colors } from '../../src/constants/themes';
 import { getCall, downloadDocument } from '../../src/services/api/congolibsAPI';
 import { logError, logStep } from '../../src/utils/logger';
-import ErrorModal from '../../src/components/shared/ErrorModal';
-import SuccessModal from '../../src/components/shared/SuccessModal';
-
-const placeholder = require('../../assets/images/home/placeholder-book.png');
 
 const TYPE_LABELS = { livre: 'Livre', concours: 'Concours', bac: 'Bac' };
 
+const asString = (value) => (Array.isArray(value) ? value[0] : value || '');
+
 export default function DocumentDetailScreen() {
   const params = useLocalSearchParams();
-  const id = Array.isArray(params.id) ? params.id[0] : params.id;
-  const fallbackName = Array.isArray(params.name) ? params.name[0] : params.name;
-  const fallbackTxt = Array.isArray(params.txt) ? params.txt[0] : params.txt;
-
+  const id = asString(params.id);
+  const fallbackName = asString(params.name);
   const [doc, setDoc] = useState(null);
   const [loading, setLoading] = useState(true);
   const [favorite, setFavorite] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [reading, setReading] = useState(false);
-  // TODO : brancher la note moyenne + la note de l'utilisateur sur l'API
-  // dès qu'un endpoint dédié sera exposé côté backend.
-  const [rating, setRating] = useState(0);
-  const [errorMessage, setErrorMessage] = useState(null);
-  const [successMessage, setSuccessMessage] = useState(null);
+  const [notice, setNotice] = useState('');
 
   useEffect(() => {
     let mounted = true;
     getCall(`/documents/${encodeURIComponent(id)}/`)
       .then((data) => mounted && setDoc(data))
-      .catch(() => {})
+      .catch((error) => {
+        if (mounted) setNotice(error?.message || 'La fiche n’a pas pu être actualisée.');
+      })
       .finally(() => mounted && setLoading(false));
-    return () => {
-      mounted = false;
-    };
+    return () => { mounted = false; };
   }, [id]);
 
-  const name = doc?.nom || fallbackName || 'Document en préparation';
-  const type = doc?.type || 'livre';
+  const name = doc?.nom || fallbackName || 'Document';
+  const type = doc?.type || '';
   const date = doc?.date_creation ? new Date(doc.date_creation).toLocaleDateString('fr-FR') : null;
-  const author = fallbackTxt;
+
+  const shareDownloadedFile = async (uri) => {
+    if (await Sharing.isAvailableAsync()) {
+      await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: name, UTI: 'com.adobe.pdf' });
+    } else {
+      setNotice('Le document a été téléchargé dans vos fichiers.');
+    }
+  };
 
   const handleDownload = async () => {
     setDownloading(true);
@@ -74,18 +53,10 @@ export default function DocumentDetailScreen() {
     try {
       const uri = await downloadDocument(id, name);
       logStep('partage système', uri);
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(uri, {
-          mimeType: 'application/pdf',
-          dialogTitle: name,
-          UTI: 'com.adobe.pdf',
-        });
-      } else {
-        setSuccessMessage('Le document a été téléchargé dans vos fichiers.');
-      }
-    } catch (e) {
-      logError('LECTURE', 'échec', e.message);
-      setErrorMessage(e.message || 'Impossible de télécharger ce document pour le moment.');
+      await shareDownloadedFile(uri);
+    } catch (error) {
+      logError('LECTURE', 'échec', error.message);
+      setNotice(error.message || 'Impossible de télécharger ce document pour le moment.');
     } finally {
       setDownloading(false);
     }
@@ -93,12 +64,9 @@ export default function DocumentDetailScreen() {
 
   const handleShare = async () => {
     try {
-      await Share.share({
-        title: name,
-        message: `Découvre "${name}" sur Congolibs 📚`,
-      });
-    } catch (e) {
-      setErrorMessage('Impossible de partager ce document pour le moment.');
+      await Share.share({ title: name, message: `Découvre « ${name} » sur Congolibs.` });
+    } catch {
+      setNotice('Impossible de partager ce document pour le moment.');
     }
   };
 
@@ -109,25 +77,13 @@ export default function DocumentDetailScreen() {
       router.push({ pathname: '/reader', params: { driveId, title: name } });
       return;
     }
-    // L'API publique n'expose pas le lien du fichier (volontaire côté
-    // sécurité). On récupère donc le PDF via l'endpoint de téléchargement et
-    // on l'ouvre avec le lecteur du système : c'est la seule façon d'afficher
-    // le contenu réel, la WebView Android ne rendant pas les PDF.
     setReading(true);
     try {
       const uri = await downloadDocument(id, name);
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(uri, {
-          mimeType: 'application/pdf',
-          dialogTitle: name,
-          UTI: 'com.adobe.pdf',
-        });
-      } else {
-        setSuccessMessage('Le document a été téléchargé dans vos fichiers.');
-      }
-    } catch (e) {
-      logError('LECTURE', 'échec', e.message);
-      setErrorMessage(e.message || "Impossible d'ouvrir ce document pour le moment.");
+      await shareDownloadedFile(uri);
+    } catch (error) {
+      logError('LECTURE', 'échec', error.message);
+      setNotice(error.message || 'Impossible d’ouvrir ce document pour le moment.');
     } finally {
       setReading(false);
     }
@@ -135,329 +91,69 @@ export default function DocumentDetailScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
-
-      {loading && !doc && !fallbackName ? (
-        <ActivityIndicator
-          color={colors.primaryDark}
-          size="large"
-          style={styles.loader}
-        />
+      <Appbar.Header style={styles.appbar} elevated={false}>
+        <Appbar.BackAction onPress={() => router.back()} />
+        <Appbar.Content title="Détail du document" titleStyle={styles.appbarTitle} />
+        <IconButton icon="share-variant-outline" onPress={handleShare} accessibilityLabel="Partager" />
+      </Appbar.Header>
+      {loading && !doc ? (
+        <View style={styles.loading}><ActivityIndicator size="large" /></View>
       ) : (
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-        >
-          {/* Fond flouté + dégradé */}
-          <View style={styles.hero}>
-            <ImageBackground source={placeholder} style={styles.heroImage} blurRadius={2}>
-              <BlurView intensity={55} tint="dark" style={StyleSheet.absoluteFill} />
-              <LinearGradient
-                colors={['rgba(6,10,13,0.25)', colors.background]}
-                locations={[0, 1]}
-                style={StyleSheet.absoluteFill}
-              />
-            </ImageBackground>
-
-            <Pressable
-              onPress={() => router.back()}
-              style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
-              hitSlop={12}
-            >
-              <ArrowLeft size={22} color={colors.surface} />
-            </Pressable>
-
-            {/* Tag du type de document : uniquement sur la vue détail, en haut à droite */}
-            <View style={styles.heroTag}>
-              <Tag size={13} color={colors.primaryDark} />
-              <Text style={styles.heroTagText}>{TYPE_LABELS[type] || type}</Text>
-            </View>
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <Surface style={styles.cover} elevation={0}>
+            <MaterialCommunityIcons name="book-open-page-variant-outline" size={64} color={colors.primary} />
+            <Text variant="labelMedium" style={styles.coverLabel}>CONGOLIBS</Text>
+          </Surface>
+          <View style={styles.heading}>
+            {type ? <Chip compact icon="tag-outline" style={styles.chip}>{TYPE_LABELS[type] || type}</Chip> : null}
+            <Text variant="headlineSmall" style={styles.title}>{name}</Text>
+            {date ? <Text variant="bodyMedium" style={styles.meta}>Ajouté le {date}</Text> : null}
           </View>
-
-          {/* Couverture nette flottante */}
-          <View style={styles.coverWrap}>
-            <Image source={placeholder} style={styles.cover} resizeMode="cover" />
+          <Card mode="outlined" style={styles.infoCard}>
+            <Card.Content>
+              <Text variant="titleMedium" style={styles.sectionTitle}>À propos</Text>
+              <Text variant="bodyMedium" style={styles.body}>Consultez ou téléchargez ce document depuis la bibliothèque Congolibs.</Text>
+            </Card.Content>
+          </Card>
+          <View style={styles.actions}>
+            <Button mode="contained" icon="book-open-variant" loading={reading} disabled={reading || downloading} onPress={handleRead} contentStyle={styles.primaryButton}>Lire</Button>
+            <Button mode="outlined" icon="download-outline" loading={downloading} disabled={reading || downloading} onPress={handleDownload} contentStyle={styles.secondaryButton}>Télécharger</Button>
           </View>
-
-          <View style={styles.content}>
-            <Text style={styles.title}>{name}</Text>
-            {author ? <Text style={styles.author}>{author}</Text> : null}
-
-            {/* Notation par étoiles */}
-            <View style={styles.ratingRow}>
-              {[1, 2, 3, 4, 5].map((value) => (
-                <Pressable
-                  key={value}
-                  onPress={() => setRating(value)}
-                  hitSlop={6}
-                  style={({ pressed }) => pressed && styles.pressed}
-                >
-                  <Star
-                    size={24}
-                    color={colors.primaryDark}
-                    fill={value <= rating ? colors.primaryDark : 'none'}
-                  />
-                </Pressable>
-              ))}
-              {rating > 0 ? (
-                <Text style={styles.ratingValue}>{rating}/5</Text>
-              ) : (
-                <Text style={styles.ratingHint}>Notez ce document</Text>
-              )}
-            </View>
-
-            <View style={styles.badgeRow}>
-              {date ? (
-                <View style={styles.badge}>
-                  <CalendarDays size={13} color={colors.primaryDark} />
-                  <Text style={styles.badgeText}>{date}</Text>
-                </View>
-              ) : null}
-            </View>
-
-            {/* Description */}
-            <View style={styles.section}>
-              <Text style={styles.sectionLabel}>Description</Text>
-              <Text style={styles.sectionText}>
-                {author
-                  ? `Document ${TYPE_LABELS[type] || type} issu de la bibliothèque Congolibs. Consultez son contenu, ajoutez-le à vos favoris ou téléchargez-le pour le lire hors connexion.`
-                  : 'Ce document fait partie de la bibliothèque Congolibs. Sa fiche complète sera disponible après synchronisation.'}
-              </Text>
-            </View>
-              
-            {/* Actions à la suite */}
-            <View style={styles.actionRow}>
-              <Pressable
-                style={({ pressed }) => [styles.readButton, pressed && styles.pressed]}
-                onPress={handleRead}
-                disabled={reading}
-              >
-                {reading ? (
-                  <ActivityIndicator size="small" color={colors.surface} />
-                ) : (
-                  <BookOpen size={19} color={colors.surface} />
-                )}
-                <Text style={styles.readText}>Lire</Text>
-              </Pressable>
-
-              <Pressable
-                style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
-                onPress={handleDownload}
-                disabled={downloading}
-              >
-                {downloading ? (
-                  <ActivityIndicator size="small" color={colors.primaryDark} />
-                ) : (
-                  <Download size={19} color={colors.primaryDark} />
-                )}
-              </Pressable>
-
-              <Pressable
-                style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
-                onPress={handleShare}
-              >
-                <Share2 size={19} color={colors.primaryDark} />
-              </Pressable>
-
-              <Pressable
-                style={({ pressed }) => [
-                  styles.iconButton,
-                  favorite && styles.iconButtonOn,
-                  pressed && styles.pressed,
-                ]}
-                onPress={() => setFavorite((f) => !f)}
-              >
-                <Heart
-                  size={19}
-                  color={favorite ? colors.surface : colors.primaryDark}
-                  fill={favorite ? colors.surface : 'none'}
-                />
-              </Pressable>
-            </View>
-          </View>
+          <Card mode="outlined" style={styles.localCard}>
+            <Card.Content style={styles.localRow}>
+              <View style={styles.localCopy}>
+                <Text variant="titleSmall">Favori sur cet appareil</Text>
+                <Text variant="bodySmall" style={styles.meta}>Ce réglage est local et n’est pas synchronisé.</Text>
+              </View>
+              <IconButton icon={favorite ? 'heart' : 'heart-outline'} iconColor={favorite ? colors.primary : colors.textSecondary} onPress={() => setFavorite((value) => !value)} accessibilityLabel={favorite ? 'Retirer des favoris locaux' : 'Ajouter aux favoris locaux'} />
+            </Card.Content>
+          </Card>
         </ScrollView>
       )}
-
-      <ErrorModal visible={!!errorMessage} message={errorMessage} onClose={() => setErrorMessage(null)} />
-      <SuccessModal visible={!!successMessage} message={successMessage} onClose={() => setSuccessMessage(null)} />
+      <Snackbar visible={Boolean(notice)} onDismiss={() => setNotice('')} duration={4000}>{notice}</Snackbar>
     </View>
   );
 }
 
-const HERO_HEIGHT = 280;
-const COVER_WIDTH = 148;
-const COVER_HEIGHT = 208;
-
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  loader: {
-    marginTop: 80,
-  },
-  scrollContent: {
-    paddingBottom: 44,
-  },
-  hero: {
-    height: HERO_HEIGHT,
-  },
-  heroImage: {
-    width: '100%',
-    height: '100%',
-  },
-  backButton: {
-    position: 'absolute',
-    top: 54,
-    left: 16,
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(6, 10, 13, 0.35)',
-  },
-  heroTag: {
-    position: 'absolute',
-    top: 54,
-    right: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: colors.surface,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-  },
-  heroTagText: {
-    fontFamily: fonts.poppinsSemiBold,
-    fontSize: 12,
-    color: colors.primaryDark,
-  },
-  coverWrap: {
-    alignSelf: 'center',
-    marginTop: -(COVER_HEIGHT / 2 + 30),
-    borderRadius: 16,
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOpacity: 0.22,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 8,
-  },
-  cover: {
-    width: COVER_WIDTH,
-    height: COVER_HEIGHT,
-  },
-  content: {
-    paddingHorizontal: 24,
-    alignItems: 'center',
-  },
-  title: {
-    ...typography.title,
-    fontSize: 22,
-    textAlign: 'center',
-    marginTop: 18,
-  },
-  author: {
-    ...typography.body,
-    fontSize: 14,
-    color: colors.textSecondary,
-    marginTop: 4,
-  },
-  ratingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 14,
-  },
-  ratingValue: {
-    ...typography.caption,
-    fontFamily: fonts.poppinsSemiBold,
-    color: colors.primaryDark,
-    marginLeft: 6,
-  },
-  ratingHint: {
-    ...typography.caption,
-    color: colors.textSecondary,
-    marginLeft: 6,
-  },
-  badgeRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: 14,
-  },
-  badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: colors.primaryLight,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  badgeText: {
-    fontFamily: fonts.poppinsSemiBold,
-    fontSize: 12,
-    color: colors.primaryDark,
-  },
-  actionRow: {
-    flexDirection: 'row',
-    alignSelf: 'stretch',
-    alignItems: 'center',
-    gap: 10,
-    marginTop: 22,
-  },
-  readButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: colors.primaryDark,
-    borderRadius: 16,
-    paddingVertical: 15,
-  },
-  readText: {
-    ...typography.button,
-    fontSize: 16,
-  },
-  iconButton: {
-    width: 52,
-    height: 52,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  iconButtonOn: {
-    backgroundColor: colors.primaryDark,
-    borderColor: colors.primaryDark,
-  },
-  section: {
-    alignSelf: 'stretch',
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    paddingTop: 18,
-    marginTop: 26,
-  },
-  sectionLabel: {
-    ...typography.caption,
-    fontFamily: fonts.poppinsSemiBold,
-    fontSize: 12,
-    letterSpacing: 0.4,
-    textTransform: 'uppercase',
-    marginBottom: 8,
-  },
-  sectionText: {
-    ...typography.body,
-    fontSize: 14,
-    lineHeight: 22,
-    color: colors.text,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
+  container: { flex: 1, backgroundColor: colors.background },
+  appbar: { backgroundColor: colors.background },
+  appbarTitle: { fontSize: 18 },
+  loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  content: { padding: 20, paddingBottom: 36, gap: 18 },
+  cover: { height: 190, borderRadius: 24, backgroundColor: colors.primaryLight, alignItems: 'center', justifyContent: 'center', gap: 10 },
+  coverLabel: { color: colors.primaryDark, letterSpacing: 2 },
+  heading: { alignItems: 'flex-start', gap: 8 },
+  chip: { backgroundColor: colors.primaryLight },
+  title: { color: colors.text },
+  meta: { color: colors.textSecondary },
+  infoCard: { borderColor: colors.border, backgroundColor: colors.surface },
+  sectionTitle: { marginBottom: 8, color: colors.text },
+  body: { color: colors.textSecondary, lineHeight: 22 },
+  actions: { gap: 10 },
+  primaryButton: { minHeight: 50 },
+  secondaryButton: { minHeight: 50, borderColor: colors.primary },
+  localCard: { borderColor: colors.border, backgroundColor: colors.surface },
+  localRow: { flexDirection: 'row', alignItems: 'center' },
+  localCopy: { flex: 1, gap: 4 },
 });

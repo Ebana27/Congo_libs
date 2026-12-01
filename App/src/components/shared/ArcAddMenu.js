@@ -1,3 +1,4 @@
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
@@ -18,7 +19,7 @@ import {
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { AlertCircle, Check, FileUp, MessageSquare, Share2 } from 'lucide-react-native';
+
 import { colors, fonts } from '../../constants/themes';
 
 export const TAB_BAR_BASE_HEIGHT = 60;
@@ -82,9 +83,9 @@ const sectorPath = (startDeg, endDeg) => {
 };
 
 const SEGMENTS = [
-  { id: 'add', color: colors.arc.add, Icon: FileUp, label: 'Ajouter un document' },
-  { id: 'feedback', color: colors.arc.feedback, Icon: MessageSquare, label: 'Envoyer un feedback' },
-  { id: 'share', color: colors.arc.share, Icon: Share2, label: "Partager l'application" },
+  { id: 'add', color: colors.arc.add, icon: 'file-upload-outline', label: 'Ajouter un document' },
+  { id: 'feedback', color: colors.arc.feedback, icon: 'message-text-outline', label: 'Envoyer un feedback' },
+  { id: 'share', color: colors.arc.share, icon: 'share-variant-outline', label: "Partager l'application" },
 ].map((segment, index) => {
   const start = 180 + index * (SEGMENT_SPAN + GAP_DEG);
   const end = start + SEGMENT_SPAN;
@@ -304,7 +305,7 @@ export default function ArcAddMenu({ open = false, onRequestClose }) {
               height={menuHeight}
               viewBox={`0 0 ${BOX_W} ${BOX_H}`}
             >
-              <Path d={segment.d} fill={segment.color} opacity={pressed === index ? 0.75 : 1} />
+              <Path d={segment.d} opacity={pressed === index ? 0.75 : 1} />
             </Svg>
 
             <View
@@ -319,10 +320,10 @@ export default function ArcAddMenu({ open = false, onRequestClose }) {
                 },
               ]}
             >
-              <segment.Icon
+              <MaterialCommunityIcons
+                name={segment.icon}
                 size={ICON_SIZE * scale}
                 color={colors.surface}
-                strokeWidth={2.4}
               />
             </View>
           </Animated.View>
@@ -363,7 +364,7 @@ export default function ArcAddMenu({ open = false, onRequestClose }) {
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
               <View style={styles.modalIcon}>
-                <MessageSquare size={18} color={colors.surface} />
+                <MaterialCommunityIcons name="message-text-outline" size={18} color={colors.surface} />
               </View>
               <View style={styles.modalHeaderTexts}>
                 <Text style={styles.modalTitle}>Envoyer un feedback</Text>
@@ -433,9 +434,9 @@ export default function ArcAddMenu({ open = false, onRequestClose }) {
           ]}
         >
           {toast.tone === 'error' ? (
-            <AlertCircle size={16} color={colors.danger} strokeWidth={2.6} />
+            <MaterialCommunityIcons name="alert-circle-outline" size={16} color={colors.danger} />
           ) : (
-            <Check size={16} color={colors.primary} strokeWidth={3} />
+            <MaterialCommunityIcons name="check" size={16} color={colors.primary} />
           )}
           <Text style={styles.toastText}>{toast.message}</Text>
         </Animated.View>

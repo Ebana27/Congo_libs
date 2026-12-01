@@ -202,12 +202,9 @@
       }
     } catch (e) {}
     if (response.status === 401) {
-      detail = '401 — token absent ou non supporté par l’API. ' +
-        'Le backend n’accepte que l’authentification par cookie (SessionAuthentication) : ' +
-        'l’en-tête « Token … » est ignoré, donc le téléchargement est impossible depuis un navigateur ' +
-        'ou une app sans cookie.';
+      detail = '401 — cette route demande une authentification tokenAuth. Vérifie le jeton transmis dans Authorization: Token ….';
     } else if (response.status === 403) {
-      detail = '403 — accès refusé (CSRF manquant si l’authentification passe par cookie).';
+      detail = '403 — le serveur refuse le téléchargement pour cette session.';
     } else if (response.status === 502) {
       detail = '502 — le backend a échoué à recover le PDF : ' + detail;
     }
@@ -283,9 +280,13 @@
     el('frame').src = 'about:blank';
     setStatus('Téléchargement de « ' + title + ' »…');
     try {
+      var downloadUrl = new URL(
+        '/api/mobile/documents/' + encodeURIComponent(doc.id) + '/download/',
+        state.base
+      ).toString();
       var response = await fetch(
-        state.base + '/documents/' + encodeURIComponent(doc.id) + '/telecharger/',
-        { method: 'POST', headers: authHeaders(false) }
+        downloadUrl,
+        { method: 'GET', headers: authHeaders(false) }
       );
       if (!response.ok) throw await toError(response);
 

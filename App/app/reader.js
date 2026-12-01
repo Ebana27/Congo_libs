@@ -1,26 +1,14 @@
 import { useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  StatusBar,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Appbar, Button, Card, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { WebView } from 'react-native-webview';
-import { ArrowLeft } from 'lucide-react-native';
-import { colors, typography } from '../src/constants/themes';
+
+import { colors } from '../src/constants/themes';
 import { logError, logStep } from '../src/utils/logger';
 
-// Lecteur WebView : uniquement utilisé quand une vraie source est disponible
-// (aperçu Drive exposé par l'API). Sans source, aucun contenu n'est simulé — le
-// bouton « Lire » de la fiche télécharge le PDF et l'ouvre avec le lecteur du
-// système, la WebView Android ne rendant pas les PDF.
-
-const asString = (value) =>
-  Array.isArray(value) ? value[0] : value || '';
+const asString = (value) => (Array.isArray(value) ? value[0] : value || '');
 
 export default function ReaderScreen() {
   const params = useLocalSearchParams();
@@ -28,95 +16,57 @@ export default function ReaderScreen() {
   const driveId = asString(params.driveId);
   const url = asString(params.url);
   const file = asString(params.file);
-
-  const [loading, setLoading] = useState(true);
+  const uri = driveId ? `https://drive.google.com/file/d/${encodeURIComponent(driveId)}/preview` : url || file;
+  const [loading, setLoading] = useState(Boolean(uri));
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
-  const uri = driveId
-    ? `https://drive.google.com/file/d/${driveId}/preview`
-    : url || file;
+  logStep('lecteur ouvert', { titre: title || '(sans titre)', source: uri || 'Aucune source fournie' });
 
-  const hasSource = Boolean(uri);
-
-  logStep('lecteur ouvert', {
-    titre: title || '(sans titre)',
-    source: hasSource ? uri : 'AUCUNE — le backend n’expose pas le lien du fichier',
-  });
+  const retry = () => {
+    setFailed(false);
+    setLoading(true);
+    setAttempt((value) => value + 1);
+  };
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <StatusBar style="dark" backgroundColor="transparent" translucent={true} />
-      <View style={styles.topBar}>
-        <Pressable
-          onPress={() => router.back()}
-          style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
-          hitSlop={12}
-        >
-          <ArrowLeft size={22} color={colors.text} />
-        </Pressable>
-        <Text style={styles.topTitle} numberOfLines={1}>
-          {title || 'Lire le document'}
-        </Text>
-        <View style={styles.backButton} />
-      </View>
-
-      {!hasSource || failed ? (
-        <View style={styles.errorBox}>
-          <Text style={styles.errorTitle}>
-            {failed ? "Impossible d'ouvrir le document" : 'Contenu indisponible'}
-          </Text>
-          <Text style={styles.errorText}>
-            {failed
-              ? 'Vérifiez votre connexion Internet puis réessayez.'
-              : "La lecture dans l'application n'est pas encore disponible pour ce document. Utilisez le bouton « Télécharger » de la fiche pour l'ouvrir."}
-          </Text>
-          {!failed && (
-            <Pressable
-              style={({ pressed }) => [styles.retryButton, pressed && styles.pressed]}
-              onPress={() => router.back()}
-            >
-              <Text style={styles.retryText}>Retour à la fiche</Text>
-            </Pressable>
-          )}
-          {failed && (
-            <Pressable
-              style={({ pressed }) => [styles.retryButton, pressed && styles.pressed]}
-              onPress={() => {
-                setFailed(false);
-                setLoading(true);
-              }}
-            >
-              <Text style={styles.retryText}>Réessayer</Text>
-            </Pressable>
-          )}
+      <Appbar.Header style={styles.appbar} elevated={false}>
+        <Appbar.BackAction onPress={() => router.back()} />
+        <Appbar.Content title={title || 'Lire le document'} titleStyle={styles.appbarTitle} />
+      </Appbar.Header>
+      {!uri || failed ? (
+        <View style={styles.messageArea}>
+          <Card mode="outlined" style={styles.messageCard}>
+            <Card.Content style={styles.messageContent}>
+              <View style={styles.iconBubble}><Text variant="headlineMedium">{failed ? '!' : '⌕'}</Text></View>
+              <Text variant="titleLarge" style={styles.errorTitle}>{failed ? 'Impossible d’ouvrir le document' : 'Contenu indisponible'}</Text>
+              <Text variant="bodyMedium" style={styles.errorText}>{failed ? 'Vérifiez votre connexion, puis relancez le chargement.' : 'Aucune source de lecture n’a été transmise pour ce document. Vous pouvez revenir à sa fiche et utiliser le téléchargement.'}</Text>
+              {failed ? <Button mode="contained" icon="refresh" onPress={retry} style={styles.retry}>Réessayer</Button> : <Button mode="outlined" icon="arrow-left" onPress={() => router.back()} style={styles.retry}>Retour à la fiche</Button>}
+            </Card.Content>
+          </Card>
         </View>
       ) : (
         <View style={styles.webContainer}>
-          {loading && (
-            <View style={styles.loader}>
-              <ActivityIndicator color={colors.primaryDark} size="large" />
-            </View>
-          )}
+          {loading ? <View style={styles.loader}><ActivityIndicator size="large" /><Text variant="bodyMedium" style={styles.loadingText}>Chargement du document…</Text></View> : null}
           <WebView
+            key={`${uri}-${attempt}`}
             source={{ uri }}
             javaScriptEnabled
             domStorageEnabled
             startInLoadingState
             allowsInlineMediaPlayback
             allowingReadAccessToURL={file || undefined}
-            onLoadEnd={() => {
-              setLoading(false);
-              logStep('WebView chargée');
-            }}
-            onError={(e) => {
+            onLoadEnd={() => { setLoading(false); logStep('WebView chargée'); }}
+            onError={(event) => {
               setLoading(false);
               setFailed(true);
-              logError('LECTURE', 'WebView en erreur', e?.nativeEvent?.description || e);
+              logError('LECTURE', 'WebView en erreur', event?.nativeEvent?.description || event);
             }}
-            onHttpError={(e) => {
+            onHttpError={(event) => {
               setLoading(false);
               setFailed(true);
-              logError('LECTURE', `WebView HTTP ${e?.nativeEvent?.statusCode}`, e?.nativeEvent?.url);
+              logError('LECTURE', `WebView HTTP ${event?.nativeEvent?.statusCode}`, event?.nativeEvent?.url);
             }}
             style={styles.web}
           />
@@ -127,75 +77,18 @@ export default function ReaderScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.surface,
-  },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 12,
-  },
-  backButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primaryLight,
-  },
-  topTitle: {
-    ...typography.subtitle,
-    fontSize: 17,
-    flex: 1,
-    textAlign: 'center',
-    marginHorizontal: 8,
-  },
-  webContainer: {
-    flex: 1,
-  },
-  web: {
-    flex: 1,
-    backgroundColor: colors.surface,
-  },
-  loader: {
-    ...StyleSheet.absoluteFillObject,
-    zIndex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  errorBox: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 32,
-  },
-  errorTitle: {
-    ...typography.subtitle,
-    fontSize: 18,
-    color: colors.danger,
-    textAlign: 'center',
-  },
-  errorText: {
-    ...typography.body,
-    color: colors.textSecondary,
-    textAlign: 'center',
-    marginTop: 8,
-  },
-  retryButton: {
-    backgroundColor: colors.primaryDark,
-    borderRadius: 14,
-    paddingHorizontal: 28,
-    paddingVertical: 12,
-    marginTop: 16,
-  },
-  retryText: {
-    ...typography.button,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
+  container: { flex: 1, backgroundColor: colors.background },
+  appbar: { backgroundColor: colors.background },
+  appbarTitle: { fontSize: 18 },
+  webContainer: { flex: 1, backgroundColor: colors.surface },
+  web: { flex: 1, backgroundColor: colors.surface },
+  loader: { ...StyleSheet.absoluteFillObject, zIndex: 1, gap: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
+  loadingText: { color: colors.textSecondary },
+  messageArea: { flex: 1, justifyContent: 'center', padding: 22 },
+  messageCard: { backgroundColor: colors.surface, borderColor: colors.border },
+  messageContent: { alignItems: 'center', paddingVertical: 24 },
+  iconBubble: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primaryLight, marginBottom: 16 },
+  errorTitle: { color: colors.text, textAlign: 'center' },
+  errorText: { color: colors.textSecondary, textAlign: 'center', marginTop: 10, lineHeight: 22 },
+  retry: { marginTop: 20 },
 });

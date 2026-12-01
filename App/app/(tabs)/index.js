@@ -1,362 +1,83 @@
-﻿import { useEffect, useRef, useState } from 'react';
-import {
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-  StatusBar,
-  ActivityIndicator,
-  Pressable,
-  TextInput,
-  TouchableOpacity,
-} from 'react-native';
-import { colors, typography, fonts } from '../../src/constants/themes';
+﻿import { useCallback, useEffect, useMemo, useState } from 'react';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Button, Card, Chip, Searchbar, Text } from 'react-native-paper';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { Search } from 'lucide-react-native';
-import BookCard from '../../src/components/books/BookCard';
+import { colors, typography } from '../../src/constants/themes';
 import { getDocuments } from '../../src/services/api/congolibsAPI';
 
-const placeholder = require('../../assets/images/home/placeholder-book.png');
-
-const SUGGESTIONS = [
-  { id: '1', nom: 'Littérature Africaine', type: 'livre' },
-  { id: '2', nom: 'Mathématiques Bac S2', type: 'bac' },
-  { id: '3', nom: 'Histoire du Congo', type: 'concours' },
-];
-
-const MOMENTS = [
-  { from: 0, to: 5, greeting: 'Bonne nuit', flavor: 'soir' },
-  { from: 5, to: 9, greeting: 'Bonjour', flavor: 'jour' },
-  { from: 9, to: 12, greeting: 'Bonjour', flavor: 'jour' },
-  { from: 12, to: 14, greeting: 'Bon après-midi', flavor: 'jour' },
-  { from: 14, to: 18, greeting: 'Bon après-midi', flavor: 'jour' },
-  { from: 18, to: 22, greeting: 'Bonsoir', flavor: 'soir' },
-  { from: 22, to: 24, greeting: 'Bonne nuit', flavor: 'soir' },
-];
-
-const PERIODS = [
-  {
-    id: 'rentree',
-    months: [9],
-    jour: [
-      "C'est la rentrée, on repart tranquillement.",
-      'Les nouveautés de septembre sont en ligne.',
-    ],
-    soir: [
-      "Septembre s'installe, la bibliothèque suit.",
-      'Rentrée faite, on souffle un peu.',
-    ],
-  },
-  {
-    id: 'cours',
-    months: [10, 1, 2],
-    jour: [
-      'Les cours avancent, une petite pause fait du bien.',
-      'Un document de temps en temps, ça suffit.',
-      'Profitez-en pour compléter une collection.',
-    ],
-    soir: [
-      "La journée a été longue ? Cinq minutes de lecture.",
-      "Un peu de lecture avant de dormir, si l'envie est là.",
-    ],
-  },
-  {
-    id: 'finAnnee',
-    months: [11],
-    jour: [
-      "On approche de la fin d'année, tout est à jour.",
-           'Les dernières fiches de décembre sont là.',
-    ],
-    soir: [
-      "Dernière ligne droite avant les vacances.",
-      'Les vacances arrivent, la bibliothèque reste ouverte.',
-    ],
-  },
-  {
-    id: 'reprise',
-    months: [0],
-    jour: [
-      'Nouvelle année, nouveau départ.',
-      'Les collections ont été mises à jour.',
-    ],
-    soir: [
-      'Janvier commence, on prend le temps.',
-      'On repart doucement, sans se presser.',
-    ],
-  },
-  {
-    id: 'revisions',
-    months: [3],
-    jour: [
-      'Avril, les documents sont bien rangés.',
-      "C'est le moment de remettre de l'ordre.",
-    ],
-    soir: [
-      'Un mois calme pour relire tranquillement.',
-      'Quelques fiches bien choisies et c’est l’affaire.',
-    ],
-  },
-  {
-    id: 'exams',
-    months: [4, 5],
-    jour: [
-      'Mai, les collections sont complètes.',
-      'Juin approche, tout est bien rangé.',
-    ],
-    soir: [
-      'Le soir, un peu de calme aide bien.',
-      'Dernier moment pour relire ce qui compte.',
-    ],
-  },
-  {
-    id: 'vacances',
-    months: [6, 7, 8],
-    jour: [
-      'Vacances : on lit ce qui nous fait envie.',
-      'Pas de programme, on choisit.',
-    ],
-    soir: [
-      'Vacances, lectures tranquilles.',
-      'On lit sans se presser.',
-    ],
-  },
-];
-
-const getGreeting = (date = new Date()) => {
-  const hour = date.getHours();
-  const moment = MOMENTS.find((item) => hour >= item.from && hour < item.to) || MOMENTS[0];
-  const month = date.getMonth();
-  const period = PERIODS.find((item) => item.months.includes(month)) || PERIODS[1];
-  const messages = period[moment.flavor];
-  return {
-    greeting: moment.greeting,
-    message: messages[date.getDate() % messages.length],
-  };
-};
-
-export default function HomeScreen() {
-  const [documents, setDocuments] = useState([]);
-  const [loadingDocs, setLoadingDocs] = useState(true);
-  const [errorDocs, setErrorDocs] = useState(false);
-  const [search, setSearch] = useState('');
-  const searchInputRef = useRef(null);
-
-  useEffect(() => {
-    let mounted = true;
-    getDocuments()
-      .then((data) => {
-        if (!mounted) return;
-        setDocuments((data || []).filter((doc) => doc.delete !== true));
-      })
-      .catch(() => mounted && setErrorDocs(true))
-      .finally(() => mounted && setLoadingDocs(false));
-    return () => {
-      mounted = false;
-    };
-  }, []);
-
-  const base = errorDocs ? SUGGESTIONS : documents;
-  const nouveautes = base.slice(0, 6);
-  const meilleuresListes = [...base].slice(0, 6).reverse();
-
-  const { greeting, message } = getGreeting();
-
-  const submitSearch = () => {
-    const q = search.trim();
-    if (!q) return;
-    setSearch('');
-    router.push({ pathname: '/search', params: { q } });
-  };
-
+const FILTERS = [{ id: 'all', label: 'Tout' }, { id: 'livre', label: 'Livres' }, { id: 'bac', label: 'BAC' }, { id: 'concours', label: 'Concours' }];
+const TYPE_LABELS = { livre: 'Livre', bac: "Examen d’État", concours: 'Concours' };
+const TYPE_COLORS = { livre: '#E9F2E8', bac: '#F8EEDC', concours: '#ECEAF6' };
+const TYPE_ICONS = { livre: 'book-open-variant', bac: 'school-outline', concours: 'file-document-outline' };
+function formatDate(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' }).format(date);
+}
+function DocumentCard({ document }) {
+  const kind = document?.type || 'livre';
+  const label = TYPE_LABELS[kind] || 'Document';
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
-
-      {/* Salutation */}
-      <View style={styles.topBar}>
-        <Text style={styles.greeting}>{greeting}</Text>
-        <Text style={styles.greetingSub}>{message}</Text>
+    <Card mode="outlined" style={styles.documentCard} onPress={() => router.push({ pathname: '/document/[id]', params: { id: document.id } })}>
+      <View style={[styles.artwork, { backgroundColor: TYPE_COLORS[kind] || colors.primaryLight }]}>
+        <MaterialCommunityIcons name={TYPE_ICONS[kind] || TYPE_ICONS.livre} size={34} color={colors.primary} />
+        <Text variant="labelSmall" style={styles.artworkLabel}>{label.toLocaleUpperCase('fr-FR')}</Text>
       </View>
-
-      {/* Barre de recherche */}
-      <Pressable style={styles.searchBar} onPress={() => searchInputRef.current?.focus()}>
-        <Search size={18} color={colors.textSecondary} style={styles.searchIcon} />
-        <TextInput
-          ref={searchInputRef}
-          value={search}
-          onChangeText={setSearch}
-          onSubmitEditing={submitSearch}
-          returnKeyType="search"
-          placeholder="Rechercher un livre"
-          placeholderTextColor={colors.textSecondary}
-          style={styles.searchInput}
-        />
-      </Pressable>
-
-      {/* Nouveautés */}
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Nouveautés</Text>
-        <TouchableOpacity>
-          <Text style={styles.sectionLink}>Voir tout</Text>
-        </TouchableOpacity>
-      </View>
-
-      {loadingDocs ? (
-        <ActivityIndicator color={colors.primaryDark} style={styles.docsLoader} />
-      ) : nouveautes.length === 0 ? (
-        <Text style={styles.docsEmpty}>Aucun document disponible pour le moment.</Text>
-      ) : (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.horizontalList}
-        >
-          {nouveautes.map((doc) => (
-            <BookCard
-              key={doc.id}
-              id={doc.id}
-              name={doc.nom}
-              image={placeholder}
-              size="medium"
-            />
-          ))}
-        </ScrollView>
-      )}
-
-      {/* Meilleures listes de livres */}
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Meilleures listes de livres</Text>
-        <TouchableOpacity>
-          <Text style={styles.sectionLink}>Voir tout</Text>
-        </TouchableOpacity>
-      </View>
-
-      {!loadingDocs && meilleuresListes.length > 0 && (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.horizontalList}
-        >
-          {meilleuresListes.map((doc) => (
-            <BookCard
-              key={`liste-${doc.id}`}
-              id={doc.id}
-              name={doc.nom}
-              image={placeholder}
-              size="medium"
-            />
-          ))}
-        </ScrollView>
-      )}
-
-      {/* Bibliothèque complète */}
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>
-          {errorDocs ? 'Suggestions' : 'Bibliothèque'}
-        </Text>
-      </View>
-
-      {loadingDocs ? (
-        <ActivityIndicator color={colors.primaryDark} style={styles.docsLoader} />
-      ) : base.length === 0 ? (
-        <Text style={styles.docsEmpty}>Aucun document disponible pour le moment.</Text>
-      ) : (
-        <View style={styles.gridList}>
-          {base.map((doc) => (
-            <View key={doc.id} style={styles.gridCell}>
-              <BookCard
-                id={doc.id}
-                name={doc.nom}
-                image={placeholder}
-                size="grid"
-              />
-            </View>
-          ))}
-        </View>
-      )}
+      <Card.Content style={styles.documentMeta}>
+        <Text variant="labelSmall" style={styles.type}>{label}</Text>
+        <Text variant="titleSmall" numberOfLines={2}>{document.nom || 'Document sans titre'}</Text>
+        {!!document.date_creation && <Text variant="bodySmall" style={styles.muted}>Ajouté le {formatDate(document.date_creation)}</Text>}
+      </Card.Content>
+    </Card>
+  );
+}
+export default function HomeScreen() {
+  const insets = useSafeAreaInsets();
+  const [documents, setDocuments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState(false);
+  const [query, setQuery] = useState('');
+  const [activeFilter, setActiveFilter] = useState('all');
+  const loadDocuments = useCallback(async (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true); else setLoading(true);
+    setError(false);
+    try {
+      const response = await getDocuments();
+      setDocuments((Array.isArray(response) ? response : []).filter((item) => item && item.delete !== true).sort((a, b) => new Date(b.date_creation || 0) - new Date(a.date_creation || 0)));
+    } catch (e) {
+      setError(true);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+  useEffect(() => { loadDocuments(); }, [loadDocuments]);
+  const visibleDocuments = useMemo(() => {
+    const term = query.trim().toLocaleLowerCase('fr-FR');
+    return documents.filter((item) => (activeFilter === 'all' || item.type === activeFilter) && (!term || String(item.nom || '').toLocaleLowerCase('fr-FR').includes(term)));
+  }, [documents, activeFilter, query]);
+  const submitSearch = () => { const value = query.trim(); if (value) router.push({ pathname: '/search', params: { q: value } }); };
+  return (
+    <ScrollView style={styles.screen} contentContainerStyle={[styles.content, { paddingTop: Math.max(insets.top, 18) + 8 }]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadDocuments(true)} tintColor={colors.primary} colors={[colors.primary]} />}>
+      <View style={styles.brandRow}><View style={styles.brandMark}><MaterialCommunityIcons name="book-open-variant" size={20} color={colors.surface} /></View><Text variant="titleSmall" style={styles.brand}>CONGOLIBS</Text><View style={styles.spacer} /><Chip compact icon="bookshelf" style={styles.brandChip} textStyle={styles.brandChipText}>Bibliothèque</Chip></View>
+      <View style={styles.intro}><Text variant="labelMedium" style={styles.eyebrow}>LE SAVOIR, À PORTÉE DE MAIN</Text><Text variant="headlineMedium" style={styles.headline}>Lis, révise et avance.</Text><Text variant="bodyMedium" style={styles.muted}>Des livres et des sujets d’examen pour nourrir ta curiosité et préparer la suite.</Text></View>
+      <Searchbar placeholder="Titre d’un livre, document…" value={query} onChangeText={setQuery} onSubmitEditing={submitSearch} onIconPress={submitSearch} returnKeyType="search" style={styles.search} />
+      <LinearGradient colors={[colors.primary, colors.primaryDark]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
+        <View style={styles.heroCopy}><Text variant="labelSmall" style={styles.heroKicker}>TA PROCHAINE DÉCOUVERTE</Text><Text variant="titleLarge" style={styles.heroTitle}>Un bon document peut tout changer.</Text><Text variant="bodySmall" style={styles.heroDescription}>Parcours les ressources disponibles et choisis ce qui t’aide aujourd’hui.</Text><Button mode="contained" onPress={() => router.push('/library')} icon="arrow-right" contentStyle={styles.heroButtonContent} buttonColor="#F1D99D" textColor={colors.primaryDark}>Explorer les documents</Button></View>
+        <MaterialCommunityIcons name="book-open-page-variant" size={47} color="#F1D99D" style={styles.heroIcon} />
+      </LinearGradient>
+      <View style={styles.heading}><View><Text variant="titleMedium">À explorer</Text><Text variant="bodySmall" style={styles.muted}>Choisis un type de document</Text></View><Chip compact style={styles.countChip}>{documents.length}</Chip></View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>{FILTERS.map((filter) => <Chip key={filter.id} selected={activeFilter === filter.id} onPress={() => setActiveFilter(filter.id)} style={styles.filter}>{filter.label}</Chip>)}</ScrollView>
+      <View style={styles.heading}><View><Text variant="titleMedium">{query ? 'Résultats' : 'Ajouts récents'}</Text><Text variant="bodySmall" style={styles.muted}>{visibleDocuments.length} {visibleDocuments.length === 1 ? 'document disponible' : 'documents disponibles'}</Text></View><Button compact onPress={() => router.push('/library')} icon="chevron-right" mode="text">Tout voir</Button></View>
+      {loading ? <View style={styles.state}><ActivityIndicator animating color={colors.primary} /><Text style={styles.muted}>Chargement des documents…</Text></View> : error ? <Card mode="outlined" style={styles.state}><MaterialCommunityIcons name="cloud-alert-outline" size={30} color={colors.primary} /><Text variant="titleSmall">Connexion indisponible</Text><Text variant="bodySmall" style={styles.muted}>Réessaie dans un instant pour retrouver les documents.</Text><Button onPress={() => loadDocuments()}>Réessayer</Button></Card> : visibleDocuments.length === 0 ? <Card mode="outlined" style={styles.state}><MaterialCommunityIcons name="magnify" size={30} color={colors.primary} /><Text variant="titleSmall">{query ? 'Aucun résultat' : 'Rien à afficher pour le moment'}</Text><Text variant="bodySmall" style={styles.muted}>{query ? 'Essaie un autre titre ou choisis une catégorie différente.' : 'Les nouveaux documents apparaîtront ici.'}</Text></Card> : <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.documents}>{visibleDocuments.slice(0, 8).map((document) => <DocumentCard key={document.id} document={document} />)}</ScrollView>}
+      <View style={styles.note}><MaterialCommunityIcons name="book-open-variant" size={18} color={colors.primary} /><Text variant="bodySmall" style={styles.muted}>Une bibliothèque qui grandit avec toi.</Text></View>
     </ScrollView>
   );
 }
-
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  content: {
-    padding: 24,
-    paddingBottom: 48,
-  },
-  topBar: {
-    marginBottom: 20,
-  },
-  greeting: {
-    ...typography.title,
-    fontSize: 24,
-    lineHeight: 30,
-  },
-  greetingSub: {
-    ...typography.body,
-    marginTop: 2,
-    color: colors.textSecondary,
-  },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    marginBottom: 24,
-  },
-  searchIcon: {
-    marginRight: 8,
-  },
-  searchInput: {
-    flex: 1,
-    ...typography.body,
-    fontSize: 15,
-    padding: 0,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 16,
-    marginTop: 8,
-  },
-  sectionTitle: {
-    fontFamily: fonts.poppinsSemiBold,
-    fontSize: 18,
-    color: colors.text,
-  },
-  sectionLink: {
-    ...typography.caption,
-    color: colors.primaryDark,
-    fontWeight: '600',
-  },
-  horizontalList: {
-    gap: 16,
-    paddingBottom: 8,
-    marginBottom: 8,
-  },
-  gridList: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    rowGap: 18,
-  },
-  gridCell: {
-    width: '48%',
-  },
-  docsLoader: {
-    marginVertical: 28,
-  },
-  docsEmpty: {
-    ...typography.caption,
-    textAlign: 'center',
-    marginVertical: 28,
-  },
+  screen: { flex: 1, backgroundColor: colors.background }, content: { paddingHorizontal: 20, paddingBottom: 34 }, brandRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 24 }, brandMark: { width: 36, height: 36, borderRadius: 12, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }, brand: { marginLeft: 10, letterSpacing: 1 }, spacer: { flex: 1 }, brandChip: { backgroundColor: colors.primaryLight }, brandChipText: { color: colors.primary }, intro: { gap: 7, marginBottom: 17 }, eyebrow: { color: colors.primary, letterSpacing: 1 }, headline: { ...typography.title, fontSize: 32, lineHeight: 39 }, muted: { color: colors.textSecondary }, search: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, marginBottom: 18 }, hero: { minHeight: 196, borderRadius: 22, padding: 19, justifyContent: 'center', marginBottom: 24, overflow: 'hidden' }, heroCopy: { width: '78%', gap: 8 }, heroKicker: { color: '#D7E9DC', letterSpacing: 1 }, heroTitle: { color: colors.surface, lineHeight: 28 }, heroDescription: { color: '#E5F0E7' }, heroButtonContent: { flexDirection: 'row-reverse' }, heroIcon: { position: 'absolute', right: 18, top: 28, opacity: 0.9 }, heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }, countChip: { backgroundColor: colors.primaryLight }, filters: { gap: 8, paddingBottom: 20 }, filter: { backgroundColor: colors.surface }, documents: { gap: 12, paddingBottom: 8 }, documentCard: { width: 160, backgroundColor: colors.surface, borderColor: colors.border }, artwork: { height: 118, alignItems: 'center', justifyContent: 'center', margin: 8, borderRadius: 12 }, artworkLabel: { position: 'absolute', bottom: 8, left: 9, color: colors.primary }, documentMeta: { paddingTop: 3, gap: 4 }, type: { color: colors.primary }, state: { minHeight: 150, alignItems: 'center', justifyContent: 'center', gap: 9, padding: 20, backgroundColor: colors.surface, borderColor: colors.border }, note: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 22 },
 });

@@ -1,168 +1,135 @@
-import { useEffect, useMemo, useState } from 'react';
-import {
-  FlatList,
-  StatusBar,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
-import { BookOpen } from 'lucide-react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { FlatList, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Button, Card, Chip, Searchbar, Text } from 'react-native-paper';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
-import { colors, typography } from '../../src/constants/themes';
-import Filter from '../../src/components/books/Filter';
+import { colors } from '../../src/constants/themes';
 import BookCard from '../../src/components/books/BookCard';
+import { getDocuments } from '../../src/services/api/congolibsAPI';
 
-const placeholder = require('../../assets/images/home/placeholder-book.png');
-
-const FILTERS = ['Tous', 'Favoris', 'Téléchargés', 'Récents'];
-
-const BOOKS = [
-  { id: '1', name: 'Mathématiques BAC 2024', txt: 'Par Jean Kalala', category: 'Favoris' },
-  { id: '2', name: 'Physique-Chimie BAC', txt: 'Par Neocodex', category: 'Téléchargés' },
-  { id: '3', name: 'Histoire-Géo BEPC', txt: 'Par Plamedi Ebana', category: 'Favoris' },
-  { id: '4', name: 'Anglais facile', txt: 'Par Neocodex', category: 'Récents' },
-  { id: '5', name: 'SVT Terminale', txt: 'Par Jean Kalala', category: 'Téléchargés' },
-  { id: '6', name: 'Français expression', txt: 'Par Neocodex', category: 'Récents' },
+const TYPES = [
+  { value: '', label: 'Tous' },
+  { value: 'livre', label: 'Livres' },
+  { value: 'bac', label: 'BAC' },
+  { value: 'concours', label: 'Concours' },
 ];
+const asText = (value) => (Array.isArray(value) ? value[0] : value);
 
 export default function LibraryScreen() {
   const params = useLocalSearchParams();
-  const filter = params.filter;
-
-  const [activeFilter, setActiveFilter] = useState(filter ?? 'Tous');
+  const routeFilter = asText(params.filter) || asText(params.type) || '';
+  const initialType = TYPES.some((item) => item.value === routeFilter) ? routeFilter : '';
+  const [documents, setDocuments] = useState([]);
+  const [activeType, setActiveType] = useState(initialType);
   const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  const loadDocuments = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await getDocuments();
+      setDocuments(Array.isArray(data) ? data.filter((item) => item && item.delete !== true) : []);
+    } catch (requestError) {
+      setDocuments([]);
+      setError(requestError.message || 'Impossible de charger la bibliothèque.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    if (filter) setActiveFilter(filter);
-  }, [filter]);
+    loadDocuments();
+  }, [loadDocuments]);
 
-  const filteredBooks = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    return BOOKS.filter((book) => {
-      const matchFilter =
-        activeFilter === 'Tous' || book.category === activeFilter;
-      const matchSearch =
-        term.length === 0 ||
-        [book.name, book.txt, book.category].some((value) =>
-          String(value || '')
-            .toLowerCase()
-            .includes(term)
-        );
-      return matchFilter && matchSearch;
+  useEffect(() => {
+    setActiveType(TYPES.some((item) => item.value === routeFilter) ? routeFilter : '');
+  }, [routeFilter]);
+
+  const filteredDocuments = useMemo(() => {
+    const term = search.trim().toLocaleLowerCase('fr-FR');
+    return documents.filter((document) => {
+      const matchesType = !activeType || document.type === activeType;
+      const matchesTerm = !term || String(document.nom || '').toLocaleLowerCase('fr-FR').includes(term);
+      return matchesType && matchesTerm;
     });
-  }, [activeFilter, search]);
+  }, [documents, activeType, search]);
 
   return (
     <View style={styles.container}>
-      <StatusBar style="dark" backgroundColor="transparent" translucent={true} />
-
-      <TextInput
-        style={styles.input}
-        placeholder="Rechercher dans vos documents..."
-        placeholderTextColor={colors.textSecondary}
+      <Text variant="headlineSmall" style={styles.heading}>Bibliothèque</Text>
+      <Text variant="bodyMedium" style={styles.subtitle}>
+        Documents disponibles dans le catalogue public. Les filtres sont appliqués sur cet appareil.
+      </Text>
+      <Searchbar
+        placeholder="Rechercher un titre…"
         value={search}
         onChangeText={setSearch}
-        returnKeyType="search"
-        onSubmitEditing={() => setSearch('')}
+        style={styles.search}
       />
-
-      {/* Conteneur des onglets revu */}
-      <View style={styles.filtersWrapper}>
-        <View style={styles.filters}>
-          {FILTERS.map((name) => (
-            <Filter
-              key={name}
-              name={name}
-              active={activeFilter === name}
-              onPress={() => setActiveFilter(name)}
-            />
-          ))}
-        </View>
+      <View style={styles.filters}>
+        {TYPES.map((item) => (
+          <Chip key={item.value || 'all'} selected={activeType === item.value} onPress={() => setActiveType(item.value)}>
+            {item.label}
+          </Chip>
+        ))}
       </View>
-
-      <FlatList
-        style={styles.list}
-        data={filteredBooks}
-        keyExtractor={(item) => item.id}
-        numColumns={2}
-        columnWrapperStyle={styles.row}
-        contentContainerStyle={styles.listContent}
-        keyboardShouldPersistTaps="handled"
-        renderItem={({ item }) => (
-          <BookCard
-            id={item.id}
-            name={item.name}
-            image={placeholder}
-            size="large"
-          />
-        )}
-        ListEmptyComponent={
-          <View style={styles.empty}>
-            <BookOpen size={40} color={colors.border} />
-            <Text style={styles.emptyTitle}>Aucun document ici</Text>
-            <Text style={styles.emptyText}>
-              Tes téléchargements et favoris apparaîtront dans cette catégorie.
+      {loading ? (
+        <View style={styles.state}>
+          <ActivityIndicator animating color={colors.primary} />
+          <Text variant="bodyMedium" style={styles.subtitle}>Chargement des documents…</Text>
+        </View>
+      ) : error ? (
+        <Card mode="outlined" style={styles.state}>
+          <MaterialCommunityIcons name="cloud-alert-outline" size={38} color={colors.primary} />
+          <Text variant="titleMedium">Catalogue indisponible</Text>
+          <Text variant="bodyMedium" style={styles.subtitle}>{error}</Text>
+          <Button onPress={loadDocuments}>Réessayer</Button>
+        </Card>
+      ) : (
+        <FlatList
+          style={styles.list}
+          data={filteredDocuments}
+          keyExtractor={(item, index) => String(item?.id ?? index)}
+          numColumns={2}
+          columnWrapperStyle={styles.row}
+          contentContainerStyle={styles.listContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          ListHeaderComponent={(
+            <Text variant="bodySmall" style={styles.count}>
+              {filteredDocuments.length} document{filteredDocuments.length === 1 ? '' : 's'}
             </Text>
-          </View>
-        }
-        showsVerticalScrollIndicator={false}
-      />
+          )}
+          renderItem={({ item }) => (
+            <BookCard id={item.id} name={item.nom || 'Document sans titre'} size="large" />
+          )}
+          ListEmptyComponent={(
+            <Card mode="outlined" style={styles.empty}>
+              <MaterialCommunityIcons name="book-open-variant" size={38} color={colors.primary} />
+              <Text variant="titleMedium">Aucun document trouvé</Text>
+              <Text variant="bodyMedium" style={styles.subtitle}>
+                Essaie une autre recherche ou un autre type de document.
+              </Text>
+            </Card>
+          )}
+        />
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.surface,
-    paddingTop: 12,
-    paddingHorizontal: 16,
-  },
-  input: {
-    ...typography.body,
-    fontSize: 15,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    color: colors.text,
-    marginBottom: 16,
-  },
-  list: {
-    flex: 1,
-  },
-  filtersWrapper: {
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    marginBottom: 16,
-  },
-  filters: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: 4,
-  },
-  listContent: {
-    paddingBottom: 24,
-  },
-  row: {
-    justifyContent: 'space-between',
-    marginBottom: 16,
-  },
-  empty: {
-    alignItems: 'center',
-    marginTop: 70,
-    paddingHorizontal: 40,
-    gap: 6,
-  },
-  emptyTitle: {
-    ...typography.subtitle,
-    fontSize: 16,
-  },
-  emptyText: {
-    ...typography.caption,
-    textAlign: 'center',
-  },
+  container: { flex: 1, backgroundColor: colors.background, paddingTop: 18, paddingHorizontal: 16 },
+  heading: { marginBottom: 3 },
+  subtitle: { color: colors.textSecondary, marginBottom: 14, textAlign: 'center' },
+  search: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, marginBottom: 14 },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
+  list: { flex: 1 },
+  listContent: { paddingBottom: 24 },
+  row: { justifyContent: 'space-between', marginBottom: 16 },
+  count: { color: colors.textSecondary, marginBottom: 12 },
+  state: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24, backgroundColor: colors.surface, borderColor: colors.border },
+  empty: { alignItems: 'center', gap: 8, padding: 24, marginTop: 20, backgroundColor: colors.surface, borderColor: colors.border },
 });
