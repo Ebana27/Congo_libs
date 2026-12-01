@@ -49,6 +49,7 @@ export default function Login() {
           <Link href="/auth/resetpwd" asChild><Button mode="text" compact style={styles.forgot}>Mot de passe oublié ?</Button></Link>
           <Button mode="contained" onPress={handleLogin} loading={loading} disabled={loading} style={styles.primaryButton} contentStyle={styles.buttonContent}>Se connecter</Button>
           <View style={styles.footer}><Text variant="bodyMedium" style={styles.subtitle}>Pas encore de compte ?</Text><Link href="/auth/signup" asChild><Button mode="text">Créer un compte</Button></Link></View>
+          <Link href="/auth/verify-email" asChild><Button mode="text">Confirmer mon adresse e-mail</Button></Link>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

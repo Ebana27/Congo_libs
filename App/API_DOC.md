@@ -1,50 +1,89 @@
-# API CongoLibs — contrat vérifié
+# API CongoLibs — couverture cliente
 
-Cette note reflète le schéma OpenAPI live consulté le 30 novembre 2026, et non les anciennes notes de développement supprimées ci-dessous. Le backend reste indépendant de ce projet; aucun fichier backend n’est modifié.
+Document établi à partir du schéma OpenAPI 3.0.3 / API 1.0.0 relu le 1er décembre 2026. Le schéma live expose **44 chemins et 66 opérations HTTP**. Les appels restent dans l’application cliente `App/`; aucun fichier backend n’est modifié.
 
-- Swagger : [ledevfreelance.pythonanywhere.com/api/docs/](https://ledevfreelance.pythonanywhere.com/api/docs/)
-- Schéma OpenAPI : [ledevfreelance.pythonanywhere.com/api/schema/?format=json](https://ledevfreelance.pythonanywhere.com/api/schema/?format=json)
-- Version du document : OpenAPI 3.0.3, API 1.0.0. Le schéma ne fournit pas d’objet `servers`.
-- Hôte par défaut : `https://ledevfreelance.pythonanywhere.com`.
+- Swagger : [documentation API](https://ledevfreelance.pythonanywhere.com/api/docs/)
+- Schéma : [OpenAPI JSON](https://ledevfreelance.pythonanywhere.com/api/schema/?format=json)
+- Origine par défaut : `https://ledevfreelance.pythonanywhere.com`
+- API v1 : `EXPO_PUBLIC_API_URL` (par défaut `https://ledevfreelance.pythonanywhere.com/api/v1`). Les opérations `/api/mobile/` sont construites séparément à partir de l’origine.
+- Auth mobile : `Authorization: Token <jeton>` (schéma `tokenAuth`). Le Web utilise le stockage AsyncStorage; les appareils natifs utilisent SecureStore.
 
-## Authentification et base URL
+## Parcours reliés à l’interface
 
-Le schéma déclare `tokenAuth` comme un en-tête `Authorization` avec le préfixe obligatoire `Token`, par exemple `Authorization: Token <jeton>`. Il déclare aussi `cookieAuth` pour les sessions web; l’application native utilise `tokenAuth`.
+L’inscription appelle `POST /api/v1/users/auth/registration/`, puis propose la vérification par `POST /api/v1/users/auth/registration/verify-email/` (`{key}`) ou le renvoi par `POST /api/v1/users/auth/registration/resend-email/` (`{email}`). La confirmation de reset appelle `POST /api/v1/users/auth/password/reset/confirm/` avec `{uid, token, new_password1, new_password2}`; la demande initiale utilise `POST /api/v1/users/auth/password/reset/` avec `{email}`. Les écrans de connexion, d’inscription, de vérification et de reset montrent leurs retours via le toast global.
 
-La plupart des routes de catalogue et d’authentification sont préfixées par `/api/v1`. La route de téléchargement mobile est séparée sous `/api/mobile`, sans le préfixe `/api/v1`. Le client utilise `EXPO_PUBLIC_API_URL` (par défaut `https://ledevfreelance.pythonanywhere.com/api/v1`) pour les appels v1 et dérive l’origine du domaine pour composer la route mobile.
+L’édition du profil envoie un `PATCH /api/v1/users/auth/user/` et met à jour le cache local. L’adresse e-mail reste non modifiable dans l’écran, conformément au contrat utilisé. L’écran Historique appelle `GET /api/v1/documents/telechargements/`. La connexion et la déconnexion standard de l’app continuent d’utiliser les opérations mobiles déjà présentes dans `congolibsAPI.js`. Le changement de mot de passe connecté utilise `POST /api/v1/users/auth/password/change/`.
 
-## Opérations appelées par l’application
+Le GET de téléchargement s’effectue sur `GET /api/mobile/documents/{document_id}/download/` avec le jeton. Le backend répond actuellement HTTP 400 pour les essais rapportés, avec un objet JSON contenant la clé `license`. Le log joint ne contient pas la valeur de ce champ. Le parseur client affiche désormais les erreurs par champ au lieu de masquer celles-ci derrière « Erreur HTTP 400 ». L’OpenAPI expose aussi `POST /api/mobile/documents/{document_id}/license/`, mais ne documente ni corps, ni réponse, ni texte de consentement. Le client expose un wrapper à corps facultatif; il ne crée pas automatiquement une licence et n’accepte pas de conditions au nom de l’utilisateur. La règle nécessaire pour débloquer le téléchargement doit être confirmée côté backend.
 
-| Fonction | Méthode et chemin | Sécurité déclarée | Contrat observé |
-|---|---|---|---|
-| Connexion | `POST /api/v1/users/auth/login-mobile/` | `tokenAuth` ou accès anonyme | L’opération existe, mais le schéma ne décrit ni corps de requête ni schéma de réponse. Le client envoie `{ username, password }` et accepte `key` ou `token` si retourné; ces détails ne sont pas confirmés par OpenAPI. |
-| Inscription | `POST /api/v1/users/auth/register-mobile/` | `tokenAuth` ou accès anonyme | L’opération existe, mais le corps et la réponse ne sont pas décrits. Le client envoie `{ username, email, password1, password2 }`; la forme n’est pas confirmée par le schéma mobile. |
-| Utilisateur courant | `GET /api/v1/users/auth/user/` | `tokenAuth` | Réponse 200 sans schéma de corps documenté. |
-| Déconnexion | `POST /api/v1/users/auth/logout-mobile/` | `tokenAuth` | Réponse 200 sans schéma de corps documenté. |
-| Mot de passe oublié | `POST /api/v1/users/auth/password/reset/` | accès anonyme autorisé | Corps `PasswordReset` documenté avec `email` requis; réponse 200 `RestAuthDetail`. |
-| Liste publique | `GET /api/v1/documents/` | accès anonyme autorisé | Réponse 200 : tableau de `PublicDocument`. Le schéma ne déclare pas de paramètres de requête pour cette opération. |
-| Détail public | `GET /api/v1/documents/{id}/` | accès anonyme autorisé | `id` est un UUID; réponse 200 `PublicDocument`. |
-| Téléchargement mobile | `GET /api/mobile/documents/{document_id}/download/` | `tokenAuth` | `document_id` est un UUID; le schéma déclare une réponse 200 sans type de contenu ni schéma de corps. Le client envoie `Authorization: Token …` et enregistre la réponse binaire sous forme de PDF; le format binaire n’est pas précisé par OpenAPI. |
+## Inventaire complet des chemins et méthodes
 
-`PublicDocument` déclare `id` (UUID, lecture seule), `type`, `nom` (255 caractères maximum), `date_creation` (lecture seule) et `delete` (lecture seule). Le schéma ne décrit pas de couverture, note, auteur, favoris ou recommandations dans cette réponse.
+Les wrappers sont répartis entre `src/services/api/congolibsAPI.js` (client réseau et opérations déjà utilisées) et `src/services/api/extendedAPI.js` (opérations additionnelles). Les routes admin et les opérations mobiles spécialisées sont couvertes par des wrappers de service; leur présence ne signifie pas qu’un écran de l’application les déclenche.
 
-Les pages Découverte et Recherche peuvent présenter des filtres dans l’interface, mais OpenAPI ne déclare pas de filtres `q` ou `type` pour `GET /api/v1/documents/`. Ne pas supposer que le serveur filtre ces paramètres tant que le backend ne documente pas leur prise en charge.
+### Mobile — 5 chemins
 
-## Routes documentées mais non intégrées
+- `POST /api/mobile/devices/register/` — wrapper `registerMobileDevice`; corps générique facultatif selon le manque de schéma.
+- `GET /api/mobile/documents/{document_id}/download/` — parcours lecture/téléchargement relié à l’interface; l’ID attendu est un UUID.
+- `POST /api/mobile/documents/{document_id}/license/` — wrapper `createDocumentLicense`; non déclenché automatiquement, contrat du corps non documenté.
+- `POST /api/mobile/documents/{document_id}/screen-capture/` — wrapper `reportDocumentScreenCapture`; non déclenché par l’interface.
+- `POST /api/mobile/licenses/{license_id}/renew/` — wrapper `renewDocumentLicense`; non déclenché par l’interface.
 
-L’historique `GET /api/v1/documents/telechargements/` est aussi documenté sous `tokenAuth`, mais aucun écran de l’application ne le consulte actuellement.
+### Administration — 6 chemins
 
-Le schéma contient aussi des opérations protégées par `tokenAuth`, sans corps ni réponse détaillés :
+- `GET /api/v1/admin/auth/csrf/`
+- `POST /api/v1/admin/auth/login/`
+- `POST /api/v1/admin/auth/logout/`
+- `GET /api/v1/admin/auth/me/`
+- `GET /api/v1/admin/dashboard/`
+- `GET /api/v1/admin/users/`
 
-- `POST /api/mobile/devices/register/`;
-- `POST /api/mobile/documents/{document_id}/license/`;
-- `POST /api/mobile/documents/{document_id}/screen-capture/`;
-- `POST /api/mobile/licenses/{license_id}/renew/`.
+Ces routes ont des wrappers dans `extendedAPI.js`; aucune console d’administration n’est ajoutée au parcours utilisateur.
 
-La documentation générée ne précise pas si ces opérations doivent précéder ou accompagner le téléchargement. L’application ne les appelle pas et n’invente pas de parcours de licence.
+### Documents — 13 chemins
 
-L’API expose également de nombreuses routes d’administration; elles sont hors du parcours utilisateur CongoLibs. Le schéma permet `PUT`/`PATCH /api/v1/users/auth/user/`, mais l’écran d’édition de profil de l’application indique un enregistrement local et ne prétend pas synchroniser le profil.
+- `/api/v1/documents/` — `GET`, `POST`.
+- `/api/v1/documents/{id}/` — `GET`, `PUT`, `PATCH`, `DELETE`.
+- `/api/v1/documents/{id}/meta/` — `GET`.
+- `/api/v1/documents/{id}/pages/{page}/` — `GET`.
+- `/api/v1/documents/admin/documents/` — `GET`, `POST`.
+- `/api/v1/documents/admin/documents/{id}/` — `GET`, `PUT`, `PATCH`, `DELETE`.
+- `/api/v1/documents/bac/` — `GET`, `POST`.
+- `/api/v1/documents/bac/{document}/` — `GET`, `PUT`, `PATCH`, `DELETE`.
+- `/api/v1/documents/concours/` — `GET`, `POST`.
+- `/api/v1/documents/concours/{document}/` — `GET`, `PUT`, `PATCH`, `DELETE`.
+- `/api/v1/documents/livres/` — `GET`, `POST`.
+- `/api/v1/documents/livres/{document}/` — `GET`, `PUT`, `PATCH`, `DELETE`.
+- `/api/v1/documents/telechargements/` — `GET`; également relié à l’écran Historique.
 
-## Limites observées
+Les wrappers CRUD et lecture couvrent les méthodes exposées, sans les invoquer automatiquement. Le schéma ne déclare pas de paramètres de filtre pour la liste publique.
 
-Lors de l’audit précédent du 30 novembre 2026, les GET publics testés répondaient 200; `/api/v1/documents/` renvoyait 2 éléments et les routes par type `livres`, `bac` et `concours` étaient vides. La réponse de liste testée ne contenait pas `Access-Control-Allow-Origin`, ce qui bloque l’accès navigateur sans correction CORS côté backend. Ces observations peuvent changer; aucun appel d’écriture ni test de téléchargement authentifié n’a été envoyé pendant l’audit.
+### Authentification et utilisateurs — 20 chemins
+
+- `/api/v1/users/auth/google/` — `POST`.
+- `/api/v1/users/auth/login/` — `POST`.
+- `/api/v1/users/auth/login-mobile/` — `POST`.
+- `/api/v1/users/auth/logout/` — `POST`.
+- `/api/v1/users/auth/logout-mobile/` — `POST`.
+- `/api/v1/users/auth/password/change/` — `POST`.
+- `/api/v1/users/auth/password/reset/` — `POST`.
+- `/api/v1/users/auth/password/reset/confirm/` — `POST`.
+- `/api/v1/users/auth/register-mobile/` — `POST`.
+- `/api/v1/users/auth/registration/` — `POST`.
+- `/api/v1/users/auth/registration/resend-email/` — `POST`.
+- `/api/v1/users/auth/registration/verify-email/` — `POST`.
+- `/api/v1/users/auth/user/` — `GET`, `PUT`, `PATCH`.
+- `/api/v1/users/csrf/` — `GET`.
+- `/api/v1/users/login/` — `POST`.
+- `/api/v1/users/login-mobile/` — `POST`.
+- `/api/v1/users/logout/` — `POST`.
+- `/api/v1/users/logout-mobile/` — `POST`.
+- `/api/v1/users/register-mobile/` — `POST`.
+- `/api/v1/users/session/` — `GET`.
+
+L’inscription par e-mail et les aliases mobiles sont deux chemins distincts dans le schéma. Les corps et réponses des routes sans `requestBody` ou schéma de réponse ne sont pas inférés à partir des noms d’opération. Les fonctions acceptent des données génériques pour ces aliases; l’intégration d’un wrapper ne prouve pas que le backend les accepte dans un scénario réel.
+
+## Limites et diagnostic des logs joints
+
+Le message `GET /documents/ status réseau` sous navigateur est compatible avec le problème CORS déjà observé sur la réponse publique : l’API testée ne renvoyait pas `Access-Control-Allow-Origin`. Le navigateur transforme alors souvent le refus CORS en erreur réseau. La correction appartient au backend; le client ne peut pas contourner proprement une politique CORS.
+
+Les HTTP 400 du téléchargement rapportés dans le fichier joint portent une clé de validation `license`. Comme la valeur d’erreur a été omise du log fourni et que l’OpenAPI n’explique pas le contrat de licence, il n’est pas possible de confirmer le champ requis ni le parcours d’acceptation. Aucun appel `POST`, `PUT`, `PATCH` ou `DELETE` n’a été envoyé au backend pendant cette intégration. Aucun test réel avec compte utilisateur ni téléchargement autorisé n’a été effectué.

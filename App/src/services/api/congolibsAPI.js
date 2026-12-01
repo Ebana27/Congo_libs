@@ -146,6 +146,17 @@ const logApiError = (tag, error) => {
   );
 };
 
+const describeApiError = (data) => {
+  if (typeof data === 'string') return data;
+  if (Array.isArray(data)) return data.map((item) => typeof item === 'string' ? item : JSON.stringify(item)).join(' ');
+  if (!data || typeof data !== 'object') return '';
+  if (typeof data.detail === 'string') return data.detail;
+  return Object.entries(data).map(([field, value]) => {
+    const message = Array.isArray(value) ? value.join(' ') : typeof value === 'string' ? value : JSON.stringify(value);
+    return `${field}: ${message}`;
+  }).join(' ');
+};
+
 export const getCall = async (endpoint, params) => {
   try {
     const res = await client.get(endpoint, { params });
@@ -196,7 +207,7 @@ export const deleteCall = async (endpoint) => {
   }
 };
 
-const persistTokenFrom = async (data) => {
+export const persistTokenFrom = async (data) => {
   const token = data?.key ?? data?.token;
   if (token) {
     await saveToken(token);
@@ -305,10 +316,7 @@ export const downloadDocument = async (id, nom) => {
     const data = contentType.includes("application/json")
       ? await res.json()
       : await res.text();
-    let detail =
-      typeof data === "string"
-        ? data
-        : data?.detail || data?.[0] || `Erreur HTTP ${res.status}`;
+    let detail = describeApiError(data) || `Erreur HTTP ${res.status}`;
 
     logStep('échec API', {
       http: res.status,

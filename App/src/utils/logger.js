@@ -21,7 +21,7 @@ export const logWarn = (scope, message, data) =>
   emit('WARN', [`[${scope}] ${message}`, data ?? '']);
 
 export const logError = (scope, message, data) =>
-  console.error(`[${stamp()}] [ERREUR] [${scope}] ${message}`, data ?? '');
+  emit('ERREUR', [`[${scope}] ${message}`, data ?? '']);
 
 export const logResponse = (scope, response) => {
   if (!response) {

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Checkbox, HelperText, Text, TextInput } from 'react-native-paper';
 import { colors, spacing } from '../../src/constants/themes';
-import { register } from '../../src/services/api/congolibsAPI';
+import { registerWithEmail } from '../../src/services/api/extendedAPI';
 import { useToast } from '../../src/components/shared/ToastProvider';
 
 export default function Signup() {
@@ -24,9 +24,9 @@ export default function Signup() {
     if (!username.trim() || !validEmail || !password || !confirmPassword || password !== confirmPassword || !acceptTerms) return;
     setLoading(true);
     try {
-      await register({ username: username.trim(), email: email.trim(), password1: password, password2: confirmPassword });
-      showToast('Compte créé. Consultez votre e-mail si une confirmation vous est demandée.');
-      router.replace('/auth/login');
+      await registerWithEmail({ username: username.trim(), email: email.trim(), password1: password, password2: confirmPassword });
+      showToast('Inscription envoyée. Consultez votre boîte e-mail pour la confirmation.');
+      router.replace({ pathname: '/auth/verify-email', params: { email: email.trim() } });
     } catch (e) {
       showToast(e.message || 'Une erreur est survenue.', 'error');
     } finally {

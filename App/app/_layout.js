@@ -35,7 +35,10 @@ export default function RootLayout() {
           <Stack.Screen name="auth/login" />
           <Stack.Screen name="auth/signup" />
           <Stack.Screen name="auth/resetpwd" />
+          <Stack.Screen name="auth/reset-confirm" />
           <Stack.Screen name="auth/change-password" />
+          <Stack.Screen name="auth/verify-email" />
+          <Stack.Screen name="download-history" />
           <Stack.Screen name="document/[id]" />
           <Stack.Screen name="reader" />
           <Stack.Screen name="(tabs)" />

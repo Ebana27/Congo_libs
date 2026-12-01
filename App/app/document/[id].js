@@ -7,7 +7,7 @@ import * as Sharing from 'expo-sharing';
 
 import { colors } from '../../src/constants/themes';
 import { getCall, downloadDocument } from '../../src/services/api/congolibsAPI';
-import { logError, logStep } from '../../src/utils/logger';
+import { logStep, logWarn } from '../../src/utils/logger';
 
 const TYPE_LABELS = { livre: 'Livre', concours: 'Concours', bac: 'Bac' };
 
@@ -55,7 +55,7 @@ export default function DocumentDetailScreen() {
       logStep('partage système', uri);
       await shareDownloadedFile(uri);
     } catch (error) {
-      logError('LECTURE', 'échec', error.message);
+      logWarn('LECTURE', 'échec géré', error.message);
       setNotice(error.message || 'Impossible de télécharger ce document pour le moment.');
     } finally {
       setDownloading(false);
@@ -82,7 +82,7 @@ export default function DocumentDetailScreen() {
       const uri = await downloadDocument(id, name);
       await shareDownloadedFile(uri);
     } catch (error) {
-      logError('LECTURE', 'échec', error.message);
+      logWarn('LECTURE', 'échec géré', error.message);
       setNotice(error.message || 'Impossible d’ouvrir ce document pour le moment.');
     } finally {
       setReading(false);

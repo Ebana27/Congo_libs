@@ -4,7 +4,9 @@ import { router } from 'expo-router';
 import { ActivityIndicator, Appbar, Avatar, Button, Card, HelperText, Text, TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '../src/constants/themes';
-import { cacheUser, getCachedUser } from '../src/services/api/congolibsAPI';
+import { getCachedUser } from '../src/services/api/congolibsAPI';
+import { updateCurrentUser } from '../src/services/api/extendedAPI';
+import { useToast } from '../src/components/shared/ToastProvider';
 
 const FIELDS = [
   { key: 'first_name', label: 'Prénom', icon: 'account-outline', autoCapitalize: 'words' },
@@ -14,6 +16,7 @@ const FIELDS = [
 ];
 
 export default function ProfileEditScreen() {
+  const showToast = useToast();
   const [form, setForm] = useState({ first_name: '', last_name: '', username: '', email: '' });
   const [ready, setReady] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -23,20 +26,20 @@ export default function ProfileEditScreen() {
   const update = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
   const initials = ((form.first_name[0] || form.username[0] || '?') + (form.last_name[0] || '')).toUpperCase();
   const handleSave = async () => {
-    const first = form.first_name.trim(), last = form.last_name.trim(), email = form.email.trim();
-    if (!first && !last) { setMessage('Renseigne au moins un prénom ou un nom.'); setSaved(false); return; }
-    if (email && !/^\S+@\S+\.\S+$/.test(email)) { setMessage('Cet email ne semble pas valide.'); setSaved(false); return; }
+    const first = form.first_name.trim(), last = form.last_name.trim(), username = form.username.trim();
+    if (!username) { setMessage('Le nom d’utilisateur est obligatoire.'); setSaved(false); return; }
+    if (!/^[\w.@+-]{1,150}$/.test(username)) { setMessage('Le nom d’utilisateur contient des caractères non autorisés.'); setSaved(false); return; }
     setSaving(true); setMessage('');
-    try { const cached = (await getCachedUser().catch(() => null)) || {}; await cacheUser({ ...cached, first_name: first, last_name: last, username: form.username.trim() || cached.username || '', email: email || cached.email || '' }); setMessage('Modifications enregistrées sur cet appareil. Elles ne sont pas synchronisées avec un serveur.'); setSaved(true); }
-    catch { setMessage('Impossible d’enregistrer les informations sur cet appareil.'); setSaved(false); }
+    try { const updated = await updateCurrentUser({ first_name: first, last_name: last, username }); setForm((current) => ({ ...current, ...updated })); setSaved(true); showToast('Profil mis à jour sur le serveur.'); }
+    catch (error) { showToast(error?.message || 'Impossible de mettre à jour le profil.', 'error'); setSaved(false); }
     finally { setSaving(false); }
   };
   return <SafeAreaView style={styles.safe} edges={['top']}><Appbar.Header style={styles.bar}><Appbar.BackAction accessibilityLabel="Retour" onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/profil')} /><Appbar.Content title="Modifier le profil" /></Appbar.Header>
     {!ready ? <View style={styles.loading}><ActivityIndicator color={colors.primaryDark} /></View> : <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <Card mode="outlined" style={styles.card}><Card.Content style={styles.identity}><Avatar.Text size={76} label={initials} style={styles.avatar} labelStyle={styles.avatarLabel} /><Text variant="bodyMedium" style={styles.hint}>Ces informations sont enregistrées uniquement dans le cache local de cet appareil.</Text></Card.Content></Card>
-      <Card mode="outlined" style={styles.card}><Card.Content style={styles.fields}>{FIELDS.map((field) => <TextInput key={field.key} mode="outlined" label={field.label} value={form[field.key]} onChangeText={(value) => update(field.key, value)} left={<TextInput.Icon icon={field.icon} />} autoCapitalize={field.autoCapitalize} autoCorrect={false} keyboardType={field.keyboardType || 'default'} editable={!saving} />)}</Card.Content></Card>
+      <Card mode="outlined" style={styles.card}><Card.Content style={styles.identity}><Avatar.Text size={76} label={initials} style={styles.avatar} labelStyle={styles.avatarLabel} /><Text variant="bodyMedium" style={styles.hint}>Le nom et les informations du profil sont synchronisés avec votre compte. L’adresse e-mail n’est pas modifiable ici.</Text></Card.Content></Card>
+      <Card mode="outlined" style={styles.card}><Card.Content style={styles.fields}>{FIELDS.map((field) => <TextInput key={field.key} mode="outlined" label={field.label} value={form[field.key]} onChangeText={(value) => update(field.key, value)} left={<TextInput.Icon icon={field.icon} />} autoCapitalize={field.autoCapitalize} autoCorrect={false} keyboardType={field.keyboardType || 'default'} editable={!saving && field.key !== 'email'} />)}</Card.Content></Card>
       {!!message && <HelperText type={saved ? 'info' : 'error'} visible>{message}</HelperText>}
-      <Button mode="contained" icon="content-save-outline" loading={saving} disabled={saving} onPress={handleSave} contentStyle={styles.button}>Enregistrer sur cet appareil</Button>
+      <Button mode="contained" icon="content-save-outline" loading={saving} disabled={saving} onPress={handleSave} contentStyle={styles.button}>Enregistrer</Button>
       {saved && <Button mode="text" onPress={() => router.back()}>Terminé</Button>}
     </ScrollView></KeyboardAvoidingView>}
   </SafeAreaView>;

@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { Button, HelperText, Text, TextInput } from 'react-native-paper';
@@ -37,6 +37,7 @@ export default function ResetPassword() {
           <TextInput label="Adresse e-mail" mode="outlined" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" returnKeyType="send" onSubmitEditing={handleReset} error={submitted && !validEmail} left={<TextInput.Icon icon="email-outline" />} />
           <HelperText type="error" visible={submitted && !validEmail}>Saisissez une adresse e-mail valide.</HelperText>
           <Button mode="contained" onPress={handleReset} loading={loading} disabled={loading} style={styles.primaryButton} contentStyle={styles.buttonContent}>Envoyer le lien</Button>
+          <Link href="/auth/reset-confirm" asChild><Button mode="text" style={styles.confirmLink}>J’ai reçu le lien de réinitialisation</Button></Link>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -51,5 +52,6 @@ const styles = StyleSheet.create({
   subtitle: { color: colors.textSecondary, marginBottom: spacing.lg, lineHeight: 24 },
   card: { backgroundColor: colors.surface, borderRadius: 24, padding: spacing.lg, elevation: 2 },
   primaryButton: { borderRadius: 14, marginTop: spacing.md },
+  confirmLink: { marginTop: spacing.sm },
   buttonContent: { minHeight: 50 },
 });
