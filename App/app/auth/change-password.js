@@ -40,9 +40,9 @@ export default function ChangePasswordScreen() {
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text variant="bodyMedium" style={styles.subtitle}>Choisissez un nouveau mot de passe et confirmez-le.</Text>
         <View style={styles.card}>
-          <TextInput label="Nouveau mot de passe" mode="outlined" value={password1} onChangeText={setPassword1} secureTextEntry autoComplete="new-password" textContentType="newPassword" error={submitted && !password1} />
+          <TextInput label="Nouveau mot de passe" mode="outlined" value={password1} onChangeText={setPassword1} maxLength={128} secureTextEntry autoComplete="new-password" textContentType="newPassword" error={submitted && !password1} />
           <HelperText type="error" visible={submitted && !password1}>Saisissez un nouveau mot de passe.</HelperText>
-          <TextInput label="Confirmer le nouveau mot de passe" mode="outlined" value={password2} onChangeText={setPassword2} secureTextEntry autoComplete="new-password" textContentType="newPassword" error={submitted && (!password2 || password1 !== password2)} />
+          <TextInput label="Confirmer le nouveau mot de passe" mode="outlined" value={password2} onChangeText={setPassword2} maxLength={128} secureTextEntry autoComplete="new-password" textContentType="newPassword" error={submitted && (!password2 || password1 !== password2)} />
           <HelperText type="error" visible={submitted && (!password2 || password1 !== password2)}>{password2 ? 'Les mots de passe ne correspondent pas.' : 'Confirmez le nouveau mot de passe.'}</HelperText>
           <Button mode="contained" onPress={handleSubmit} loading={loading} disabled={loading} style={styles.button} contentStyle={styles.buttonContent}>Enregistrer</Button>
         </View>

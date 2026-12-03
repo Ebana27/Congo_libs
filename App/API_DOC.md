@@ -14,7 +14,9 @@ L’inscription appelle `POST /api/v1/users/auth/registration/`, puis propose la
 
 L’édition du profil envoie un `PATCH /api/v1/users/auth/user/` et met à jour le cache local. L’adresse e-mail reste non modifiable dans l’écran, conformément au contrat utilisé. L’écran Historique appelle `GET /api/v1/documents/telechargements/`. La connexion et la déconnexion standard de l’app continuent d’utiliser les opérations mobiles déjà présentes dans `congolibsAPI.js`. Le changement de mot de passe connecté utilise `POST /api/v1/users/auth/password/change/`.
 
-Le GET de téléchargement s’effectue sur `GET /api/mobile/documents/{document_id}/download/` avec le jeton. Le backend répond actuellement HTTP 400 pour les essais rapportés, avec un objet JSON contenant la clé `license`. Le log joint ne contient pas la valeur de ce champ. Le parseur client affiche désormais les erreurs par champ au lieu de masquer celles-ci derrière « Erreur HTTP 400 ». L’OpenAPI expose aussi `POST /api/mobile/documents/{document_id}/license/`, mais ne documente ni corps, ni réponse, ni texte de consentement. Le client expose un wrapper à corps facultatif; il ne crée pas automatiquement une licence et n’accepte pas de conditions au nom de l’utilisateur. La règle nécessaire pour débloquer le téléchargement doit être confirmée côté backend.
+Le GET de téléchargement s’effectue sur `GET /api/mobile/documents/{document_id}/download/` avec le jeton. Les HTTP 400 rapportés contenaient une clé JSON `license`, sans valeur dans le log joint. Le client affiche désormais les erreurs par champ. Si cette clé est renvoyée, il tente une fois `POST /api/mobile/documents/{document_id}/license/` sans corps, puis retente une fois le GET. C’est une tentative best-effort fondée sur le nom des routes; OpenAPI ne documente ni le corps, ni la réponse, ni la sémantique ou le consentement associé. Ce flux n’a pas été testé contre le serveur et ne garantit pas de débloquer le téléchargement.
+
+Le changement de mot de passe connecté envoie `{new_password1, new_password2}` à `POST /api/v1/users/auth/password/change/`, conformément au schéma OpenAPI qui limite chaque champ à 128 caractères. Le formulaire applique cette même limite. Le HTTP 500 signalé ne peut pas être expliqué par une discordance visible entre le corps client et le schéma; son diagnostic requiert les journaux serveur ou un message de réponse plus détaillé.
 
 ## Inventaire complet des chemins et méthodes
 
@@ -24,7 +26,7 @@ Les wrappers sont répartis entre `src/services/api/congolibsAPI.js` (client ré
 
 - `POST /api/mobile/devices/register/` — wrapper `registerMobileDevice`; corps générique facultatif selon le manque de schéma.
 - `GET /api/mobile/documents/{document_id}/download/` — parcours lecture/téléchargement relié à l’interface; l’ID attendu est un UUID.
-- `POST /api/mobile/documents/{document_id}/license/` — wrapper `createDocumentLicense`; non déclenché automatiquement, contrat du corps non documenté.
+- `POST /api/mobile/documents/{document_id}/license/` — wrapper `createDocumentLicense`; déclenché une seule fois si le GET de téléchargement échoue avec la clé `license`; corps et sémantique non documentés, comportement non validé sur le serveur.
 - `POST /api/mobile/documents/{document_id}/screen-capture/` — wrapper `reportDocumentScreenCapture`; non déclenché par l’interface.
 - `POST /api/mobile/licenses/{license_id}/renew/` — wrapper `renewDocumentLicense`; non déclenché par l’interface.
 
@@ -84,6 +86,6 @@ L’inscription par e-mail et les aliases mobiles sont deux chemins distincts da
 
 ## Limites et diagnostic des logs joints
 
-Le message `GET /documents/ status réseau` sous navigateur est compatible avec le problème CORS déjà observé sur la réponse publique : l’API testée ne renvoyait pas `Access-Control-Allow-Origin`. Le navigateur transforme alors souvent le refus CORS en erreur réseau. La correction appartient au backend; le client ne peut pas contourner proprement une politique CORS.
+Le message `GET /documents/ status réseau` sous navigateur est compatible avec le problème CORS observé par un GET public en lecture seule : la réponse HTTP 200 ne contenait pas `Access-Control-Allow-Origin`. Le navigateur transforme alors souvent le refus CORS en erreur réseau. La correction appartient au backend; le client ne peut pas contourner proprement une politique CORS.
 
-Les HTTP 400 du téléchargement rapportés dans le fichier joint portent une clé de validation `license`. Comme la valeur d’erreur a été omise du log fourni et que l’OpenAPI n’explique pas le contrat de licence, il n’est pas possible de confirmer le champ requis ni le parcours d’acceptation. Aucun appel `POST`, `PUT`, `PATCH` ou `DELETE` n’a été envoyé au backend pendant cette intégration. Aucun test réel avec compte utilisateur ni téléchargement autorisé n’a été effectué.
+Les HTTP 400 du téléchargement rapportés dans le fichier joint portent une clé `license`. La valeur de l’erreur manque et OpenAPI n’explique pas le contrat de licence; il est donc impossible de confirmer le champ requis ou le parcours d’acceptation. Aucun appel d’écriture n’a été envoyé au backend durant cette reprise; aucun compte réel ni téléchargement autorisé n’a été testé.

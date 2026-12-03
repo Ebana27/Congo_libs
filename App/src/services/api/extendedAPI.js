@@ -2,6 +2,7 @@ import {
   deleteCall,
   cacheUser,
   clearSession,
+  downloadDocument,
   getCall,
   loadToken,
   patchCall,
@@ -134,7 +135,11 @@ const mobileRequest = async (method, path, body) => {
     try { payload = JSON.parse(text); } catch {}
   }
   if (!response.ok) {
-    const detail = typeof payload === 'string' ? payload : payload?.detail || `Erreur HTTP ${response.status}`;
+    const detail = typeof payload === 'string'
+      ? payload
+      : payload?.detail || (payload && typeof payload === 'object'
+        ? Object.entries(payload).map(([field, value]) => `${field}: ${Array.isArray(value) ? value.join(' ') : String(value)}`).join(' ')
+        : '') || `Erreur HTTP ${response.status}`;
     throw new Error(String(detail));
   }
   return payload;
@@ -143,6 +148,15 @@ const mobileRequest = async (method, path, body) => {
 export const registerMobileDevice = async (body) => mobileRequest('POST', '/devices/register/', body);
 export const createDocumentLicense = async (documentId, body) =>
   mobileRequest('POST', `/documents/${apiSegment(documentId)}/license/`, body);
+export const downloadDocumentWithLicense = async (documentId, name) => {
+  try {
+    return await downloadDocument(documentId, name);
+  } catch (error) {
+    if (error?.code !== 'LICENSE_REQUIRED') throw error;
+    await createDocumentLicense(documentId);
+    return downloadDocument(documentId, name);
+  }
+};
 export const reportDocumentScreenCapture = async (documentId, body) =>
   mobileRequest('POST', `/documents/${apiSegment(documentId)}/screen-capture/`, body);
 export const renewDocumentLicense = async (licenseId, body) =>

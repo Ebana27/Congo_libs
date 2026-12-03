@@ -1,83 +1,154 @@
 ﻿import { useCallback, useEffect, useMemo, useState } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Button, Card, Chip, Searchbar, Text } from 'react-native-paper';
-import { LinearGradient } from 'expo-linear-gradient';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Button, Card, IconButton, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { colors, typography } from '../../src/constants/themes';
+import { colors, spacing } from '../../src/constants/themes';
+import BookCard from '../../src/components/books/BookCard';
 import { getDocuments } from '../../src/services/api/congolibsAPI';
 
-const FILTERS = [{ id: 'all', label: 'Tout' }, { id: 'livre', label: 'Livres' }, { id: 'bac', label: 'BAC' }, { id: 'concours', label: 'Concours' }];
 const TYPE_LABELS = { livre: 'Livre', bac: "Examen d’État", concours: 'Concours' };
-const TYPE_COLORS = { livre: '#E9F2E8', bac: '#F8EEDC', concours: '#ECEAF6' };
-const TYPE_ICONS = { livre: 'book-open-variant', bac: 'school-outline', concours: 'file-document-outline' };
-function formatDate(value) {
+
+const formatDate = (value) => {
   if (!value) return '';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' }).format(date);
-}
-function DocumentCard({ document }) {
-  const kind = document?.type || 'livre';
-  const label = TYPE_LABELS[kind] || 'Document';
+  return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }).format(date);
+};
+
+function FeaturedDocument({ document }) {
+  if (!document) return null;
+  const label = TYPE_LABELS[document.type] || 'Document';
+  const date = formatDate(document.date_creation);
   return (
-    <Card mode="outlined" style={styles.documentCard} onPress={() => router.push({ pathname: '/document/[id]', params: { id: document.id } })}>
-      <View style={[styles.artwork, { backgroundColor: TYPE_COLORS[kind] || colors.primaryLight }]}>
-        <MaterialCommunityIcons name={TYPE_ICONS[kind] || TYPE_ICONS.livre} size={34} color={colors.primary} />
-        <Text variant="labelSmall" style={styles.artworkLabel}>{label.toLocaleUpperCase('fr-FR')}</Text>
-      </View>
-      <Card.Content style={styles.documentMeta}>
-        <Text variant="labelSmall" style={styles.type}>{label}</Text>
-        <Text variant="titleSmall" numberOfLines={2}>{document.nom || 'Document sans titre'}</Text>
-        {!!document.date_creation && <Text variant="bodySmall" style={styles.muted}>Ajouté le {formatDate(document.date_creation)}</Text>}
+    <Card mode="contained" onPress={() => router.push({ pathname: '/document/[id]', params: { id: document.id, name: document.nom } })} style={styles.featured}>
+      <Card.Content style={styles.featuredContent}>
+        <View style={styles.featuredCover}>
+          <MaterialCommunityIcons name="book-open-page-variant-outline" size={30} color={colors.primaryDark} />
+        </View>
+        <View style={styles.featuredCopy}>
+          <Text variant="labelSmall" style={styles.kicker}>DERNIER AJOUT</Text>
+          <Text variant="titleMedium" numberOfLines={2} style={styles.featuredTitle}>{document.nom || 'Document sans titre'}</Text>
+          <Text variant="bodySmall" style={styles.meta}>{label}{date ? ` · ${date}` : ''}</Text>
+          <Text variant="labelMedium" style={styles.openLabel}>Ouvrir le document</Text>
+        </View>
+        <MaterialCommunityIcons name="chevron-right" size={22} color={colors.primaryDark} />
       </Card.Content>
     </Card>
   );
 }
+
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const [documents, setDocuments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState(false);
-  const [query, setQuery] = useState('');
-  const [activeFilter, setActiveFilter] = useState('all');
-  const loadDocuments = useCallback(async (isRefresh = false) => {
-    if (isRefresh) setRefreshing(true); else setLoading(true);
-    setError(false);
+  const [error, setError] = useState('');
+
+  const loadDocuments = useCallback(async (refresh = false) => {
+    if (refresh) setRefreshing(true); else setLoading(true);
+    setError('');
     try {
-      const response = await getDocuments();
-      setDocuments((Array.isArray(response) ? response : []).filter((item) => item && item.delete !== true).sort((a, b) => new Date(b.date_creation || 0) - new Date(a.date_creation || 0)));
-    } catch (e) {
-      setError(true);
+      const data = await getDocuments();
+      const visible = (Array.isArray(data) ? data : []).filter((item) => item && item.delete !== true);
+      visible.sort((a, b) => new Date(b.date_creation || 0) - new Date(a.date_creation || 0));
+      setDocuments(visible);
+    } catch (requestError) {
+      setError(requestError?.message || 'Le catalogue est momentanément indisponible.');
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
   }, []);
+
   useEffect(() => { loadDocuments(); }, [loadDocuments]);
-  const visibleDocuments = useMemo(() => {
-    const term = query.trim().toLocaleLowerCase('fr-FR');
-    return documents.filter((item) => (activeFilter === 'all' || item.type === activeFilter) && (!term || String(item.nom || '').toLocaleLowerCase('fr-FR').includes(term)));
-  }, [documents, activeFilter, query]);
-  const submitSearch = () => { const value = query.trim(); if (value) router.push({ pathname: '/search', params: { q: value } }); };
+
+  const featured = documents[0] || null;
+  const examDocuments = useMemo(() => documents.filter((item) => item.type === 'bac').slice(0, 6), [documents]);
+
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={[styles.content, { paddingTop: Math.max(insets.top, 18) + 8 }]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadDocuments(true)} tintColor={colors.primary} colors={[colors.primary]} />}>
-      <View style={styles.brandRow}><View style={styles.brandMark}><MaterialCommunityIcons name="book-open-variant" size={20} color={colors.surface} /></View><Text variant="titleSmall" style={styles.brand}>CONGOLIBS</Text><View style={styles.spacer} /><Chip compact icon="bookshelf" style={styles.brandChip} textStyle={styles.brandChipText}>Bibliothèque</Chip></View>
-      <View style={styles.intro}><Text variant="labelMedium" style={styles.eyebrow}>LE SAVOIR, À PORTÉE DE MAIN</Text><Text variant="headlineMedium" style={styles.headline}>Lis, révise et avance.</Text><Text variant="bodyMedium" style={styles.muted}>Des livres et des sujets d’examen pour nourrir ta curiosité et préparer la suite.</Text></View>
-      <Searchbar placeholder="Titre d’un livre, document…" value={query} onChangeText={setQuery} onSubmitEditing={submitSearch} onIconPress={submitSearch} returnKeyType="search" style={styles.search} />
-      <LinearGradient colors={[colors.primary, colors.primaryDark]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
-        <View style={styles.heroCopy}><Text variant="labelSmall" style={styles.heroKicker}>TA PROCHAINE DÉCOUVERTE</Text><Text variant="titleLarge" style={styles.heroTitle}>Un bon document peut tout changer.</Text><Text variant="bodySmall" style={styles.heroDescription}>Parcours les ressources disponibles et choisis ce qui t’aide aujourd’hui.</Text><Button mode="contained" onPress={() => router.push('/library')} icon="arrow-right" contentStyle={styles.heroButtonContent} buttonColor="#F1D99D" textColor={colors.primaryDark}>Explorer les documents</Button></View>
-        <MaterialCommunityIcons name="book-open-page-variant" size={47} color="#F1D99D" style={styles.heroIcon} />
-      </LinearGradient>
-      <View style={styles.heading}><View><Text variant="titleMedium">À explorer</Text><Text variant="bodySmall" style={styles.muted}>Choisis un type de document</Text></View><Chip compact style={styles.countChip}>{documents.length}</Chip></View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>{FILTERS.map((filter) => <Chip key={filter.id} selected={activeFilter === filter.id} onPress={() => setActiveFilter(filter.id)} style={styles.filter}>{filter.label}</Chip>)}</ScrollView>
-      <View style={styles.heading}><View><Text variant="titleMedium">{query ? 'Résultats' : 'Ajouts récents'}</Text><Text variant="bodySmall" style={styles.muted}>{visibleDocuments.length} {visibleDocuments.length === 1 ? 'document disponible' : 'documents disponibles'}</Text></View><Button compact onPress={() => router.push('/library')} icon="chevron-right" mode="text">Tout voir</Button></View>
-      {loading ? <View style={styles.state}><ActivityIndicator animating color={colors.primary} /><Text style={styles.muted}>Chargement des documents…</Text></View> : error ? <Card mode="outlined" style={styles.state}><MaterialCommunityIcons name="cloud-alert-outline" size={30} color={colors.primary} /><Text variant="titleSmall">Connexion indisponible</Text><Text variant="bodySmall" style={styles.muted}>Réessaie dans un instant pour retrouver les documents.</Text><Button onPress={() => loadDocuments()}>Réessayer</Button></Card> : visibleDocuments.length === 0 ? <Card mode="outlined" style={styles.state}><MaterialCommunityIcons name="magnify" size={30} color={colors.primary} /><Text variant="titleSmall">{query ? 'Aucun résultat' : 'Rien à afficher pour le moment'}</Text><Text variant="bodySmall" style={styles.muted}>{query ? 'Essaie un autre titre ou choisis une catégorie différente.' : 'Les nouveaux documents apparaîtront ici.'}</Text></Card> : <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.documents}>{visibleDocuments.slice(0, 8).map((document) => <DocumentCard key={document.id} document={document} />)}</ScrollView>}
-      <View style={styles.note}><MaterialCommunityIcons name="book-open-variant" size={18} color={colors.primary} /><Text variant="bodySmall" style={styles.muted}>Une bibliothèque qui grandit avec toi.</Text></View>
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={[styles.content, { paddingTop: Math.max(insets.top, 12) + 6 }]}
+      showsVerticalScrollIndicator={false}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadDocuments(true)} tintColor={colors.primary} colors={[colors.primary]} />}
+    >
+      <View style={styles.topbar}>
+        <Text variant="titleMedium" style={styles.brand}>CONGOLIBS</Text>
+        <View style={styles.topActions}>
+          <IconButton icon="magnify" size={22} onPress={() => router.push('/search')} accessibilityLabel="Rechercher" />
+          <IconButton icon="bell-outline" size={21} onPress={() => router.push('/notifications')} accessibilityLabel="Notifications" />
+        </View>
+      </View>
+
+      <View style={styles.sectionHeading}>
+        <View>
+          <Text variant="titleLarge" style={styles.heading}>À découvrir</Text>
+          <Text variant="bodySmall" style={styles.meta}>Un document récemment ajouté au catalogue</Text>
+        </View>
+        <Button compact mode="text" onPress={() => router.push('/library')}>Tout voir</Button>
+      </View>
+
+      {loading ? (
+        <View style={styles.state}><ActivityIndicator animating color={colors.primary} /><Text style={styles.meta}>Chargement du catalogue…</Text></View>
+      ) : error ? (
+        <Card mode="outlined" style={styles.stateCard}><Card.Content style={styles.stateContent}><Text variant="titleSmall">Catalogue indisponible</Text><Text variant="bodySmall" style={styles.meta}>{error}</Text><Button onPress={() => loadDocuments()}>Réessayer</Button></Card.Content></Card>
+      ) : featured ? (
+        <FeaturedDocument document={featured} />
+      ) : (
+        <Card mode="outlined" style={styles.stateCard}><Card.Content style={styles.stateContent}><Text variant="titleSmall">Aucun document disponible</Text><Text variant="bodySmall" style={styles.meta}>Les nouveaux documents apparaîtront ici.</Text></Card.Content></Card>
+      )}
+
+      <View style={[styles.sectionHeading, styles.examHeading]}>
+        <View>
+          <Text variant="titleLarge" style={styles.heading}>Examen d’État</Text>
+          <Text variant="bodySmall" style={styles.meta}>Annales et documents de révision</Text>
+        </View>
+        <Button compact mode="text" onPress={() => router.push({ pathname: '/library', params: { type: 'bac' } })}>Voir tout</Button>
+      </View>
+
+      {loading ? null : examDocuments.length ? (
+        <View style={styles.grid}>
+          {examDocuments.map((document) => (
+            <View key={document.id} style={styles.gridSlot}>
+              <BookCard id={document.id} name={document.nom || 'Document sans titre'} size="grid" badge="BAC" />
+            </View>
+          ))}
+        </View>
+      ) : (
+        <Card mode="outlined" style={styles.emptyCategory}>
+          <Card.Content style={styles.emptyContent}>
+            <MaterialCommunityIcons name="school-outline" size={24} color={colors.primaryDark} />
+            <Text variant="bodyMedium" style={styles.meta}>Aucun document d’examen n’est encore disponible.</Text>
+          </Card.Content>
+        </Card>
+      )}
     </ScrollView>
   );
 }
+
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background }, content: { paddingHorizontal: 20, paddingBottom: 34 }, brandRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 24 }, brandMark: { width: 36, height: 36, borderRadius: 12, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }, brand: { marginLeft: 10, letterSpacing: 1 }, spacer: { flex: 1 }, brandChip: { backgroundColor: colors.primaryLight }, brandChipText: { color: colors.primary }, intro: { gap: 7, marginBottom: 17 }, eyebrow: { color: colors.primary, letterSpacing: 1 }, headline: { ...typography.title, fontSize: 32, lineHeight: 39 }, muted: { color: colors.textSecondary }, search: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, marginBottom: 18 }, hero: { minHeight: 196, borderRadius: 22, padding: 19, justifyContent: 'center', marginBottom: 24, overflow: 'hidden' }, heroCopy: { width: '78%', gap: 8 }, heroKicker: { color: '#D7E9DC', letterSpacing: 1 }, heroTitle: { color: colors.surface, lineHeight: 28 }, heroDescription: { color: '#E5F0E7' }, heroButtonContent: { flexDirection: 'row-reverse' }, heroIcon: { position: 'absolute', right: 18, top: 28, opacity: 0.9 }, heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }, countChip: { backgroundColor: colors.primaryLight }, filters: { gap: 8, paddingBottom: 20 }, filter: { backgroundColor: colors.surface }, documents: { gap: 12, paddingBottom: 8 }, documentCard: { width: 160, backgroundColor: colors.surface, borderColor: colors.border }, artwork: { height: 118, alignItems: 'center', justifyContent: 'center', margin: 8, borderRadius: 12 }, artworkLabel: { position: 'absolute', bottom: 8, left: 9, color: colors.primary }, documentMeta: { paddingTop: 3, gap: 4 }, type: { color: colors.primary }, state: { minHeight: 150, alignItems: 'center', justifyContent: 'center', gap: 9, padding: 20, backgroundColor: colors.surface, borderColor: colors.border }, note: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 22 },
+  screen: { flex: 1, backgroundColor: colors.background },
+  content: { paddingHorizontal: 18, paddingBottom: 28 },
+  topbar: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.lg },
+  brand: { color: colors.primaryDark, letterSpacing: 0.7 },
+  topActions: { flexDirection: 'row', alignItems: 'center', marginRight: -8 },
+  sectionHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: spacing.sm },
+  heading: { color: colors.text },
+  meta: { color: colors.textSecondary, lineHeight: 19 },
+  featured: { borderRadius: 16, backgroundColor: colors.primaryLight, marginBottom: spacing.lg },
+  featuredContent: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  featuredCover: { width: 78, height: 92, borderRadius: 10, backgroundColor: '#D9EBDD', alignItems: 'center', justifyContent: 'center' },
+  featuredCopy: { flex: 1, gap: 4 },
+  kicker: { color: colors.primaryDark, letterSpacing: 0.6 },
+  featuredTitle: { color: colors.text, lineHeight: 22 },
+  openLabel: { color: colors.primaryDark, marginTop: 3 },
+  state: { minHeight: 130, alignItems: 'center', justifyContent: 'center', gap: 9, padding: 20 },
+  stateCard: { backgroundColor: colors.surface, borderColor: colors.border, marginBottom: spacing.lg },
+  stateContent: { alignItems: 'center', gap: 7, paddingVertical: 14 },
+  examHeading: { marginTop: spacing.sm },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
+  gridSlot: { width: '48%' },
+  emptyCategory: { borderColor: colors.border, backgroundColor: colors.surface },
+  emptyContent: { flexDirection: 'row', alignItems: 'center', gap: 10 },
 });

@@ -324,6 +324,11 @@ export const downloadDocument = async (id, nom) => {
       detail: String(detail).slice(0, 400),
     });
 
+    const needsLicense = Boolean(
+      data && typeof data === 'object' && !Array.isArray(data) &&
+      Object.prototype.hasOwnProperty.call(data, 'license')
+    );
+
     if (res.status === 401) {
       logWarn(
         'LECTURE',
@@ -350,7 +355,9 @@ export const downloadDocument = async (id, nom) => {
           ? "Vous devez être connecté pour télécharger ce document."
           : "Ce document n'est pas encore disponible au téléchargement. Réessayez plus tard.";
     }
-    throw new Error(typeof detail === "string" ? detail : "Téléchargement impossible.");
+    const apiError = new Error(typeof detail === "string" ? detail : "Téléchargement impossible.");
+    if (needsLicense) apiError.code = 'LICENSE_REQUIRED';
+    throw apiError;
   }
 
   const buffer = await res.arrayBuffer();

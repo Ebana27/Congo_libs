@@ -1,10 +1,10 @@
 # CONTEXTE — CongoLibs Expo
 
-> Document de reprise pour les prochains agents. À mettre à jour après chaque étape notable, décision UX, découverte API ou vérification. Dernière mise à jour : 2026-12-01.
+> Document de reprise pour les prochains agents. À mettre à jour après chaque étape notable, décision UX, découverte API ou vérification. Dernière mise à jour : 2026-12-03.
 
 ## Mission et limites
 
-Dépôt local : `/home/ubuntu/projects/Congo_libs`, branche `main`. Le périmètre de modification autorisé est uniquement `/home/ubuntu/projects/Congo_libs/App/`. Ne pas modifier les autres dossiers du dépôt ni la branche `backend`. Référence backend : [Swagger](https://ledevfreelance.pythonanywhere.com/api/docs/) et [schéma OpenAPI live](https://ledevfreelance.pythonanywhere.com/api/schema/?format=json). Aucun fichier backend n’a été modifié. Les ajouts API présentement en cours ne sont pas commités ni poussés; ne pas les pousser sans demande explicite.
+Dépôt local : `/home/ubuntu/projects/Congo_libs`, branche `main`. Le périmètre de modification autorisé est uniquement `/home/ubuntu/projects/Congo_libs/App/`. Ne pas modifier les autres dossiers du dépôt ni la branche `backend`. Référence backend : [Swagger](https://ledevfreelance.pythonanywhere.com/api/docs/) et [schéma OpenAPI live](https://ledevfreelance.pythonanywhere.com/api/schema/?format=json). Aucun fichier backend n’a été modifié. Le 3 décembre 2026, l’utilisateur a explicitement demandé le push des travaux existants dans `App/`; le commit et son résultat sont consignés à la fin de ce fichier.
 
 L’application cible Expo SDK 57, iOS et Web, en JavaScript uniquement. Aucun hébergement Web ni envoi vers l’App Store ou le Play Store n’est demandé. Le croquis fourni reste la référence visuelle : palette verte, lecture mobile, hiérarchie nette et cartes simples. Le nombre d’étapes et les textes du onboarding doivent rester préservés, sauf demande explicite.
 
@@ -34,15 +34,15 @@ Parcours UI nouvellement raccordés : inscription e-mail via `/users/auth/regist
 
 Certaines routes mobiles et admin n’ont pas de `requestBody` ou de schémas de réponse OpenAPI. Les wrappers acceptent un corps générique ou facultatif quand le schéma ne le décrit pas; aucun paramètre ou résultat ne doit être inventé. Les routes d’administration sont couvertes côté service mais ne font pas partie du parcours utilisateur.
 
-Le téléchargement est implémenté sur `GET /api/mobile/documents/{document_id}/download/` avec jeton `Token` et ID UUID. OpenAPI ne précise pas le média ou corps retourné; l’app enregistre la réponse binaire en PDF. Le wrapper `POST /api/mobile/documents/{document_id}/license/` est disponible, mais le backend ne documente pas le corps ni le consentement. Le code ne déclenche pas automatiquement une création de licence ni n’accepte des conditions à la place de l’utilisateur.
+Le téléchargement est implémenté sur `GET /api/mobile/documents/{document_id}/download/` avec jeton `Token` et ID UUID. OpenAPI ne précise pas le média ou corps retourné; l’app enregistre la réponse binaire en PDF. Si le GET renvoie une erreur contenant la clé `license`, le client tente une fois un `POST` sans corps sur `/api/mobile/documents/{document_id}/license/`, puis retente une fois le téléchargement. Cette tentative best-effort s’appuie sur les noms de route : le serveur ne documente ni corps, ni réponse, ni consentement ou sémantique, et le flux n’a pas été testé contre l’API réelle. Ne pas présenter le problème comme résolu avant de récupérer la valeur d’erreur et de confirmer le comportement du serveur.
 
 ## Diagnostic des logs utilisateur et changements de cette reprise
 
-Le fichier joint du 1er décembre montre un GET catalogue qui échoue côté Web sous statut « réseau », puis des réponses HTTP 400 de téléchargement contenant un objet JSON dont la seule clé affichée est `license`. La valeur exacte n’apparaît pas dans le log joint. Ce n’est donc pas un rejet d’authentification 401; le service attend probablement une condition liée à la licence, mais la règle précise n’est pas décrite dans l’OpenAPI. Il faut récupérer le message complet `[LECTURE] échec API` ou confirmer le contrat backend avant d’automatiser cette étape. Aucun appel POST/PUT/PATCH/DELETE n’a été envoyé pendant cette reprise.
+Le fichier joint du 1er décembre montre un GET catalogue qui échoue côté Web sous statut « réseau », puis des réponses HTTP 400 de téléchargement contenant un objet JSON dont la seule clé affichée est `license`. La valeur exacte n’apparaît pas dans le log joint. Ce n’est donc pas un rejet d’authentification 401; le service attend probablement une condition liée à la licence, mais la règle précise n’est pas décrite dans l’OpenAPI. La reprise courante a ajouté une tentative conditionnelle `POST` sans corps, suivie d’un unique nouvel essai GET; ce comportement est best-effort et non validé contre l’API. Aucun appel d’écriture n’a été envoyé au backend durant cette reprise.
 
 Le client de téléchargement a été ajusté pour afficher les erreurs de validation par champ, afin qu’un message `license` ne soit plus remplacé par le texte générique « Erreur HTTP 400 ». Les erreurs API interceptées utilisent désormais le logger non fatal; les erreurs gérées de lecture/téléchargement sont affichées par Snackbar sans `console.error` susceptible de provoquer un overlay rouge en développement.
 
-Le GET navigateur `/documents/` qui échoue en statut réseau concorde avec l’absence antérieure de l’en-tête `Access-Control-Allow-Origin` sur la réponse publique testée. CORS est une politique navigateur et sa correction nécessite un changement backend; ne pas tenter un contournement client. Cette hypothèse reste à confirmer sur le navigateur/réseau de l’utilisateur.
+Un GET public en lecture seule sur `/api/v1/documents/` avec origine `http://localhost:8081` répond HTTP 200 sans en-tête `Access-Control-Allow-Origin`. Le statut réseau du navigateur est donc compatible avec CORS; sa correction nécessite un changement backend. Ne pas tenter de contournement client. Ce test ne reproduit pas nécessairement l’origine et le réseau de l’utilisateur.
 
 ## Vérifications, risques et état Git
 
@@ -50,4 +50,47 @@ Vérifications historiques avant l’intégration courante : `npx expo install -
 
 État relevé le 1er décembre 2026 : branche `main`. Les changements locaux de l’intégration concernent uniquement `App/`; ils ne sont pas commités ni poussés. Ils comprennent les parcours email/reset/profil/historique, `extendedAPI.js`, l’export de `persistTokenFrom` nécessaire à l’auth standard, les diagnostics du détail document et les mises à jour de ce fichier ainsi que `API_DOC.md`. Refaire `git status --short`, `git diff --check` et l’export Web avant toute conclusion. Ne pas prétendre que le téléchargement, l’auth réelle ou l’intégration mobile ont été validés sans test autorisé avec compte.
 
-Limites persistantes : CORS Web côté backend; corps/réponses absents pour plusieurs routes mobiles et admin; contrat licence et sa relation au téléchargement non précisés; aucune session réelle ou requête authentifiée n’a été testée pendant cette reprise; lecteur natif, partage système et build natif restent à valider.
+Limites persistantes : CORS Web côté backend; corps/réponses absents pour plusieurs routes mobiles et admin; contrat de licence non précisé; aucune session réelle ou requête authentifiée n’a été testée pendant cette reprise; lecteur natif, partage système et build natif restent à valider. Le changement de mot de passe utilise les deux champs requis par OpenAPI, limités à 128 caractères; le HTTP 500 signalé n’est pas diagnostiquable côté client sans corps de réponse détaillé ou journaux serveur.
+
+
+## Vérifications complémentaires — 3 décembre 2026
+
+Le schéma OpenAPI live a été relu avant intervention : `POST /api/v1/users/auth/password/change/` requiert `{new_password1, new_password2}`, utilise `tokenAuth` ou `cookieAuth` et limite les champs à 128 caractères. Le formulaire transmet ces champs et applique cette limite, ce qui ne résout pas le HTTP 500 signalé. Le schéma des routes mobiles `/api/mobile/documents/{document_id}/license/` et `/download/` expose respectivement un `POST` et un `GET` authentifiés, sans décrire corps, réponse ni sémantique de licence.
+
+Test public en lecture seule sur `GET https://ledevfreelance.pythonanywhere.com/api/v1/documents/` avec `Origin: http://localhost:8081` : HTTP 200, mais aucun en-tête `Access-Control-Allow-Origin`. Cela confirme l’observation côté serveur; une page Web ne peut pas corriger le CORS du backend depuis le navigateur.
+
+Références live : [schéma OpenAPI](https://ledevfreelance.pythonanywhere.com/api/schema/?format=json) et [Swagger](https://ledevfreelance.pythonanywhere.com/api/docs/). Aucun appel d’écriture n’a été envoyé durant ces vérifications.
+
+
+## Dernière passe — 3 décembre 2026
+
+L’accueil et la bibliothèque ont été épurés en conservant les routes du catalogue et les filtres déjà utilisés. La recherche affiche maintenant un champ directement filtrant, des puces de catégories et une liste verticale compacte (`DocumentListItem`). Les cartes du catalogue n’utilisent plus de couleurs de jaquette pseudo-aléatoires. Le centre de notifications reste un état vide honnête, sans données de démonstration, car aucune route de notifications n’est documentée. L’en-tête partagé affiche la marque et garde l’accès aux notifications; les onglets Profil et Découverte ainsi que le menu d’ajout restent déclarés dans le layout.
+
+Le formulaire de changement de mot de passe limite désormais chaque champ à 128 caractères. `API_DOC.md` et ce contexte précisent que le corps est conforme au schéma, mais que l’erreur 500 nécessite les journaux ou le détail de réponse serveur. Ils documentent aussi la tentative conditionnelle de licence comme non validée et le test CORS public.
+
+Validation : l’export `expo export --platform web --output-dir /tmp/congolibs-web-export` a réussi depuis `App/` (bundle Web généré); `git diff --check` a réussi. Les changements et fichiers non suivis observés sont tous dans `App/`. Branche `main`, sans commit ni push; aucun appel API d’écriture n’a été envoyé. L’export Web ne valide pas le comportement d’authentification mobile, le contrat réel de licence, le lecteur natif ou la correction CORS côté serveur.
+
+
+## Diagnostic backend ciblé — 3 décembre 2026
+
+Nouveau test CORS en lecture seule sur `/api/v1/documents/` avec `Origin: http://localhost:8081` : le `GET` répond `200`, mais sans `Access-Control-Allow-Origin`. Une prérequête `OPTIONS` pour `GET` avec les en-têtes demandés `authorization,content-type` répond aussi `200`, mais sans `Access-Control-Allow-Origin`, `Access-Control-Allow-Methods` ni `Access-Control-Allow-Headers`. C’est insuffisant pour le navigateur; les en-têtes de contrôle d’accès doivent être renvoyés pour l’origine réelle du Web. Les résultats bruts sont enregistrés sous `/tmp/congolibs-cors-probe.txt`.
+
+Le schéma live précise que le changement de mot de passe appelle la méthode Django `SetPasswordForm.save`, attend `new_password1` et `new_password2`, et accepte l’authentification cookie ou Token. Il n’expose pas la cause du HTTP 500. Il faut lire la traceback dans le journal d’erreurs PythonAnywhere à l’heure exacte de la requête avant de choisir un correctif applicatif.
+
+Références consultées : [OpenAPI CongoLibs](https://ledevfreelance.pythonanywhere.com/api/schema/?format=json), [DRF — AJAX, CSRF et CORS](https://www.django-rest-framework.org/topics/ajax-csrf-cors/), [django-cors-headers — configuration](https://github.com/adamchainz/django-cors-headers#configuration), [PythonAnywhere — Internal Server Error](https://help.pythonanywhere.com/pages/InternalServerError/), [Django — CORS](https://docs.djangoproject.com/en/6.1/topics/security/). Aucun POST n’a été envoyé.
+
+
+## Tests demandés lecture/téléchargement — 3 décembre 2026
+
+Tests GET en lecture seule sur un document public (`9f3c017e-5406-413b-9b42-f3847bbd6193`, « Pleurer-Rire ») : `GET /api/v1/documents/{id}/` répond HTTP 200 avec les métadonnées. En reproduisant le GET mobile comme le client (sans jeton disponible, `Accept: */*`), `GET /api/mobile/documents/{id}/download/` répond HTTP 401 et « Authentication credentials were not provided. »; le endpoint est protégé, donc aucun PDF n’a pu être lu/téléchargé lors de ce test. Le prévol `OPTIONS` du download répond HTTP 200 mais ne renvoie toujours pas les en-têtes CORS. L’absence d’`adb`, d’émulateur Android et de jeton utilisateur empêche un essai réel dans l’application mobile native.
+
+L’export Web précédent est servi localement pour une vérification navigateur. Ne pas confondre l’affichage de l’interface avec un téléchargement réussi : le GET d’API nécessite authentification et le navigateur est bloqué par le CORS constaté. Aucun POST n’a été effectué.
+
+
+## Vérification utilisateur — lecture Web et mobile — 3 décembre 2026
+
+L’export Web servi en prévisualisation s’affiche; après le chargement, l’accueil indique « Catalogue indisponible / Impossible de se connecter ». Le navigateur de test utilisait l’origine `https://8001-icooujn39950j44pkl9vk-597a6f09.us5.manus.computer`; un GET public et le prévol OPTIONS du téléchargement retestés avec cette origine n’avaient toujours aucun `Access-Control-Allow-Origin`. L’interface est donc rendue, mais le catalogue et le parcours web de lecture/téléchargement échouent avant d’accéder aux données API.
+
+Aucun `adb` ou émulateur Android n’est installé et aucun jeton d’un compte réel n’est disponible. Le GET mobile sans authentification répond HTTP 401; il n’a renvoyé aucun PDF. `expo export --platform android` a échoué lors de la génération du bytecode Hermes (erreur de l’exécutable local); `expo export --platform android --no-bytecode` a réussi et produit un bundle JS Android, mais ce n’est pas un test d’exécution sur appareil.
+
+Au moment des tests, les téléchargements/lectures n’étaient pas validés : l’interface Web est bundleable mais les appels API navigateur sont bloqués par CORS; l’accès mobile est protégé et aucun test authentifié n’a été possible. L’utilisateur a ensuite explicitement demandé le push des travaux côté client. Celui-ci ne doit pas être présenté comme une preuve que les appels API fonctionnent.

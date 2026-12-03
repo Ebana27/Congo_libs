@@ -7,13 +7,6 @@ import ArcAddMenu, { useTabBarMetrics } from '../../src/components/shared/ArcAdd
 import { colors } from '../../src/constants/themes';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-const TITLES = {
-  index: 'CONGOLIBS',
-  library: 'Bibliothèque',
-  discovery: 'Découverte',
-  profil: 'Profil',
-};
-
 const HomeIcon = memo(({ color, size }) => <MaterialCommunityIcons name="home-outline" color={color} size={size} />);
 const BookOpenIcon = memo(({ color, size }) => <MaterialCommunityIcons name="book-open-variant" color={color} size={size} />);
 const CompassIcon = memo(({ color, size }) => <MaterialCommunityIcons name="compass-outline" color={color} size={size} />);
@@ -31,7 +24,7 @@ export default function TabsLayout() {
       <Tabs
         screenOptions={({ route }) => ({
           headerShown: route.name !== 'index',
-          header: ({ route: headerRoute }) => <Header title={TITLES[headerRoute.name] || 'Congolibs'} />,
+          header: () => <Header />,
           freezeOnBlur: true,
           sceneStyle: { backgroundColor: colors.background },
           tabBarActiveTintColor: colors.primaryDark,

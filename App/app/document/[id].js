@@ -6,7 +6,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 
 import { colors } from '../../src/constants/themes';
-import { getCall, downloadDocument } from '../../src/services/api/congolibsAPI';
+import { getCall } from '../../src/services/api/congolibsAPI';
+import { downloadDocumentWithLicense } from '../../src/services/api/extendedAPI';
 import { logStep, logWarn } from '../../src/utils/logger';
 
 const TYPE_LABELS = { livre: 'Livre', concours: 'Concours', bac: 'Bac' };
@@ -51,7 +52,7 @@ export default function DocumentDetailScreen() {
     setDownloading(true);
     logStep('bouton Télécharger', { id, nom: name });
     try {
-      const uri = await downloadDocument(id, name);
+      const uri = await downloadDocumentWithLicense(id, name);
       logStep('partage système', uri);
       await shareDownloadedFile(uri);
     } catch (error) {
@@ -79,7 +80,7 @@ export default function DocumentDetailScreen() {
     }
     setReading(true);
     try {
-      const uri = await downloadDocument(id, name);
+      const uri = await downloadDocumentWithLicense(id, name);
       await shareDownloadedFile(uri);
     } catch (error) {
       logWarn('LECTURE', 'échec géré', error.message);
@@ -119,6 +120,7 @@ export default function DocumentDetailScreen() {
             <Button mode="contained" icon="book-open-variant" loading={reading} disabled={reading || downloading} onPress={handleRead} contentStyle={styles.primaryButton}>Lire</Button>
             <Button mode="outlined" icon="download-outline" loading={downloading} disabled={reading || downloading} onPress={handleDownload} contentStyle={styles.secondaryButton}>Télécharger</Button>
           </View>
+          <Text variant="bodySmall" style={styles.licenseNote}>Si le serveur demande une licence d’accès, l’application la réclame puis retente le téléchargement.</Text>
           <Card mode="outlined" style={styles.localCard}>
             <Card.Content style={styles.localRow}>
               <View style={styles.localCopy}>
@@ -153,6 +155,7 @@ const styles = StyleSheet.create({
   actions: { gap: 10 },
   primaryButton: { minHeight: 50 },
   secondaryButton: { minHeight: 50, borderColor: colors.primary },
+  licenseNote: { color: colors.textSecondary, lineHeight: 19 },
   localCard: { borderColor: colors.border, backgroundColor: colors.surface },
   localRow: { flexDirection: 'row', alignItems: 'center' },
   localCopy: { flex: 1, gap: 4 },
