@@ -94,3 +94,8 @@ L’export Web servi en prévisualisation s’affiche; après le chargement, l�
 Aucun `adb` ou émulateur Android n’est installé et aucun jeton d’un compte réel n’est disponible. Le GET mobile sans authentification répond HTTP 401; il n’a renvoyé aucun PDF. `expo export --platform android` a échoué lors de la génération du bytecode Hermes (erreur de l’exécutable local); `expo export --platform android --no-bytecode` a réussi et produit un bundle JS Android, mais ce n’est pas un test d’exécution sur appareil.
 
 Au moment des tests, les téléchargements/lectures n’étaient pas validés : l’interface Web est bundleable mais les appels API navigateur sont bloqués par CORS; l’accès mobile est protégé et aucun test authentifié n’a été possible. L’utilisateur a ensuite explicitement demandé le push des travaux côté client. Celui-ci ne doit pas être présenté comme une preuve que les appels API fonctionnent.
+
+
+## Commit et push — 3 décembre 2026
+
+À la demande explicite de l’utilisateur, la refonte cliente et le rapport à Morel Ibeaho ont été commités sous `2295f2d` (`Refine CongoLibs UI and document API diagnostics`) et poussés avec succès sur `origin/main` du dépôt `Ebana27/Congo_libs`. Le commit ne touche qu’à `App/`. Ce push livre les changements et le diagnostic; il ne signifie pas que la lecture/téléchargement fonctionne déjà, puisque CORS bloque le Web et qu’aucun essai mobile authentifié n’a été possible.
