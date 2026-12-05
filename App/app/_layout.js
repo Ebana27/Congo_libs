@@ -22,7 +22,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <PaperProvider theme={paperTheme}>
         <ToastProvider>
-        <StatusBar style="dark" backgroundColor="transparent" translucent={true} />
+        <StatusBar style="dark" backgroundColor={paperTheme.colors.background} translucent={false} />
         <Stack
           screenOptions={{
             headerShown: false,
