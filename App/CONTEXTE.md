@@ -135,4 +135,4 @@ Les contenus chiffrés et fiches d’exemple des maquettes (notes, avis, pages, 
 
 Aucun endpoint, contrat backend, dossier hors `App/` ou donnée locale de démonstration n’a été ajouté. Les actions Lire/Télécharger et les appels existants restent inchangés; ils ne sont pas validés par un essai authentifié dans cette passe.
 
-Vérifications : `git diff --check` passe; `npx expo export --platform web --output-dir /tmp/congolibs-fidelity-web` passe; `npx expo export --platform android --no-bytecode --output-dir /tmp/congolibs-fidelity-android` passe. Ce sont des vérifications de bundle, pas un test visuel sur téléphone ni un test du backend. Commit/push à consigner après l’envoi.
+Vérifications : `git diff --check` passe; `npx expo export --platform web --output-dir /tmp/congolibs-fidelity-web` passe; `npx expo export --platform android --no-bytecode --output-dir /tmp/congolibs-fidelity-android` passe. Ce sont des vérifications de bundle, pas un test visuel sur téléphone ni un test du backend. Commit `17297087f2bc3625d35ef048fe115f27f1b07056` (`Align CongoLibs mobile UI with supplied mockups`) poussé avec succès sur `origin/main`; le SHA distant est identique.
