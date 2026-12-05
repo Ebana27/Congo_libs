@@ -8,7 +8,6 @@ import { colors } from '../../src/constants/themes';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 const HomeIcon = memo(({ color, size }) => <MaterialCommunityIcons name="home-outline" color={color} size={size} />);
-const BookOpenIcon = memo(({ color, size }) => <MaterialCommunityIcons name="book-open-variant" color={color} size={size} />);
 const CompassIcon = memo(({ color, size }) => <MaterialCommunityIcons name="compass-outline" color={color} size={size} />);
 const UserIcon = memo(({ color, size }) => <MaterialCommunityIcons name="account-outline" color={color} size={size} />);
 const AddTabIcon = memo(({ open, color, size }) =>
@@ -65,10 +64,10 @@ export default function TabsLayout() {
           }}
         />
         <Tabs.Screen
-          name="library"
+          name="discovery"
           options={{
-            title: 'Bibliothèque',
-            tabBarIcon: ({ color, size }) => <BookOpenIcon color={color} size={size} />,
+            title: 'Explorer',
+            tabBarIcon: ({ color, size }) => <CompassIcon color={color} size={size} />,
           }}
         />
         <Tabs.Screen
@@ -86,18 +85,15 @@ export default function TabsLayout() {
           }}
         />
         <Tabs.Screen
-          name="discovery"
-          options={{
-            title: 'Découverte',
-            tabBarIcon: ({ color, size }) => <CompassIcon color={color} size={size} />,
-          }}
-        />
-        <Tabs.Screen
           name="profil"
           options={{
             title: 'Profil',
             tabBarIcon: ({ color, size }) => <UserIcon color={color} size={size} />,
           }}
+        />
+        <Tabs.Screen
+          name="library"
+          options={{ href: null, title: 'Bibliothèque' }}
         />
       </Tabs>
       <ArcAddMenu open={arcOpen} onRequestClose={() => setArcOpen(false)} />

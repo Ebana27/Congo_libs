@@ -63,12 +63,12 @@ export default function SearchScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <Appbar.Header style={styles.appbar}>
-        <Appbar.BackAction onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/library'))} accessibilityLabel="Retour" />
-        <Appbar.Content title="Rechercher" titleStyle={styles.appbarTitle} />
+        <Appbar.BackAction onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/discovery'))} accessibilityLabel="Retour" />
+        <Appbar.Content title="Explorer" titleStyle={styles.appbarTitle} />
       </Appbar.Header>
       <View style={styles.content}>
         <Searchbar
-          placeholder="Titre d’un document…"
+          placeholder="Rechercher un sujet, un livre…"
           value={query}
           onChangeText={setQuery}
           style={styles.search}

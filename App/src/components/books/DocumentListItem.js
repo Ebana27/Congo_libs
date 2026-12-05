@@ -1,10 +1,11 @@
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import { router } from 'expo-router';
 import { colors, spacing } from '../../constants/themes';
 
-const TYPE_LABELS = { livre: 'Livre', bac: "Examen d’État", concours: 'Concours' };
+const SAMPLE_COVER = require('../../../assets/images/books/congolibs-sample-cover.jpg');
+const TYPE_LABELS = { livre: 'Livre', bac: 'Examen', concours: 'Concours' };
 
 const formatDate = (value) => {
   if (!value) return '';
@@ -23,10 +24,11 @@ export default function DocumentListItem({ document }) {
       accessibilityLabel={`Ouvrir ${name}`}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
-      <View style={styles.cover}><MaterialCommunityIcons name="book-open-page-variant-outline" size={25} color={colors.primaryDark} /></View>
+      <Image source={SAMPLE_COVER} style={styles.cover} resizeMode="cover" accessibilityLabel="Illustration de couverture CongoLibs" />
       <View style={styles.copy}>
         <Text variant="titleSmall" numberOfLines={2} style={styles.title}>{name}</Text>
-        <Text variant="bodySmall" style={styles.meta}>{type}{date ? ` · ${date}` : ''}</Text>
+        <Text variant="bodySmall" numberOfLines={1} style={styles.meta}>{type}{date ? ` · ${date}` : ''}</Text>
+        <View style={styles.tag}><MaterialCommunityIcons name="book-open-page-variant-outline" size={13} color={colors.primaryDark} /><Text variant="labelSmall" style={styles.tagText}>Disponible au catalogue</Text></View>
       </View>
       <MaterialCommunityIcons name="chevron-right" size={22} color={colors.textSecondary} />
     </Pressable>
@@ -34,10 +36,12 @@ export default function DocumentListItem({ document }) {
 }
 
 const styles = StyleSheet.create({
-  row: { minHeight: 84, flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderRadius: 14, padding: 10, backgroundColor: colors.primaryLight },
+  row: { minHeight: 112, flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderRadius: 16, padding: 10, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   pressed: { opacity: 0.75 },
-  cover: { width: 56, height: 64, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: '#D9EBDD' },
+  cover: { width: 70, height: 94, borderRadius: 9, backgroundColor: colors.primaryLight },
   copy: { flex: 1, gap: 5 },
   title: { color: colors.text },
   meta: { color: colors.textSecondary },
+  tag: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10, backgroundColor: colors.primaryLight },
+  tagText: { color: colors.primaryDark },
 });

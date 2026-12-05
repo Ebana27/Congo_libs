@@ -1,30 +1,123 @@
-import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Card, Dialog, Portal, Text } from 'react-native-paper';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router } from 'expo-router';
-import { colors } from '../../src/constants/themes';
-import DiscoveryCard from '../../src/components/discovery/DiscoveryCard';
-const CATEGORIES = [
-  { title: 'BAC', description: 'Fiches, annales et sujets corrigés', icon: 'school-outline', bg: '#6F9E72', type: 'bac' },
-  { title: 'Université', description: 'Cours, mémoires et thèses', icon: 'bank-outline', bg: colors.primary, type: 'livre' },
-  { title: 'Littérature congolaise', description: 'Romans, nouvelles, poèmes', icon: 'feather', bg: '#4F8580', type: 'livre' },
-  { title: 'Romans', description: 'Classiques et contemporains', icon: 'book-open-variant', bg: '#4F805F', type: 'livre' },
-  { title: 'Revues et magazines', description: 'Culture, société, économie', icon: 'newspaper-variant-outline', bg: colors.primaryDark, type: 'livre' },
-  { title: 'Développement personnel', description: 'Compétences et motivation', icon: 'bullseye-arrow', bg: '#578C82', type: 'livre' },
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Button, Card, Chip, Searchbar, Text } from 'react-native-paper';
+import { useLocalSearchParams } from 'expo-router';
+import { colors, spacing } from '../../src/constants/themes';
+import DocumentListItem from '../../src/components/books/DocumentListItem';
+import { getDocuments } from '../../src/services/api/congolibsAPI';
+
+const TYPES = [
+  { value: '', label: 'Tout' },
+  { value: 'bac', label: 'BAC' },
+  { value: 'concours', label: 'Concours' },
+  { value: 'livre', label: 'Livres' },
 ];
-export default function Decouverte() {
-  const [soonVisible, setSoonVisible] = useState(false);
+const asText = (value) => (Array.isArray(value) ? value[0] : value || '');
+
+export default function DiscoveryScreen() {
+  const params = useLocalSearchParams();
+  const initialQuery = asText(params.q);
+  const initialType = asText(params.type);
+  const [query, setQuery] = useState(initialQuery);
+  const [type, setType] = useState(TYPES.some((item) => item.value === initialType) ? initialType : '');
+  const [documents, setDocuments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
+
+  const loadDocuments = useCallback(async (refresh = false) => {
+    if (refresh) setRefreshing(true); else setLoading(true);
+    setError('');
+    try {
+      const data = await getDocuments();
+      const visible = (Array.isArray(data) ? data : []).filter((item) => item && item.delete !== true);
+      visible.sort((a, b) => new Date(b.date_creation || 0) - new Date(a.date_creation || 0));
+      setDocuments(visible);
+    } catch (requestError) {
+      setError(requestError?.message || 'Impossible de charger les documents.');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => { loadDocuments(); }, [loadDocuments]);
+  useEffect(() => { setQuery(initialQuery); }, [initialQuery]);
+  useEffect(() => { setType(TYPES.some((item) => item.value === initialType) ? initialType : ''); }, [initialType]);
+
+  const results = useMemo(() => {
+    const term = query.trim().toLocaleLowerCase('fr-FR');
+    return documents.filter((document) => {
+      const matchesType = !type || document.type === type;
+      const matchesName = !term || String(document.nom || '').toLocaleLowerCase('fr-FR').includes(term);
+      return matchesType && matchesName;
+    });
+  }, [documents, query, type]);
+
+  const emptyState = loading ? (
+    <View style={styles.state}><ActivityIndicator animating color={colors.primary} /><Text style={styles.meta}>Chargement du catalogue…</Text></View>
+  ) : error ? (
+    <Card mode="outlined" style={styles.stateCard}><Card.Content style={styles.stateContent}><Text variant="titleSmall">Catalogue indisponible</Text><Text variant="bodySmall" style={styles.meta}>{error}</Text><Button onPress={() => loadDocuments()}>Réessayer</Button></Card.Content></Card>
+  ) : (
+    <View style={styles.state}><Text variant="titleSmall" style={styles.emptyTitle}>Aucun résultat</Text><Text variant="bodySmall" style={styles.meta}>Modifie le mot-clé ou la catégorie pour poursuivre.</Text></View>
+  );
+
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
-      <Text variant="headlineSmall" style={styles.heading}>Découverte</Text>
-      <Text variant="bodyMedium" style={styles.subtitle}>Explore les thèmes et lance une recherche dans les documents disponibles.</Text>
-      <Card mode="contained" style={styles.opportunity} onPress={() => setSoonVisible(true)}>
-        <Card.Content style={styles.opportunityContent}><View style={styles.iconBadge}><MaterialCommunityIcons name="star-outline" size={23} color={colors.primary} /></View><View style={styles.copy}><Text variant="titleMedium" style={styles.opportunityTitle}>Concours & opportunités</Text><Text variant="bodySmall" style={styles.opportunityText}>Bourses, concours et appels à candidatures · bientôt disponible</Text></View><MaterialCommunityIcons name="chevron-right" size={24} color={colors.primary} /></Card.Content>
-      </Card>
-      <Portal><Dialog visible={soonVisible} onDismiss={() => setSoonVisible(false)}><Dialog.Title>Bientôt disponible</Dialog.Title><Dialog.Content><Text variant="bodyMedium">Les concours et opportunités ne sont pas encore ouverts sur Congolibs. Revenez bientôt !</Text></Dialog.Content><Dialog.Actions><Button onPress={() => setSoonVisible(false)}>Compris</Button></Dialog.Actions></Dialog></Portal>
-      {CATEGORIES.map((item) => <DiscoveryCard key={item.title} title={item.title} description={item.description} icon={item.icon} bg={item.bg} onPress={() => router.push({ pathname: '/search', params: { q: item.title, type: item.type } })} />)}
-    </ScrollView>
+    <View style={styles.container}>
+      <View style={styles.heading}>
+        <Text variant="headlineSmall" style={styles.title}>Explorer</Text>
+        <Text variant="bodySmall" style={styles.meta}>Parcours les documents disponibles</Text>
+      </View>
+      <Searchbar
+        placeholder="Rechercher un sujet, un livre…"
+        value={query}
+        onChangeText={setQuery}
+        style={styles.search}
+        inputStyle={styles.searchInput}
+        autoFocus={false}
+      />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
+        {TYPES.map((item) => (
+          <Chip key={item.value || 'all'} compact selected={type === item.value} onPress={() => setType(item.value)} style={type === item.value ? styles.selectedChip : styles.chip}>
+            {item.label}
+          </Chip>
+        ))}
+      </ScrollView>
+      <FlatList
+        data={results}
+        keyExtractor={(item, index) => String(item?.id ?? index)}
+        renderItem={({ item }) => <DocumentListItem document={item} />}
+        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        contentContainerStyle={results.length ? styles.results : styles.emptyResults}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadDocuments(true)} tintColor={colors.primary} colors={[colors.primary]} />}
+        ListHeaderComponent={results.length ? (
+          <View style={styles.resultHeading}><Text variant="bodySmall" style={styles.meta}>{results.length} document{results.length === 1 ? '' : 's'}</Text><Text variant="labelSmall" style={styles.sortLabel}>Plus récents</Text></View>
+        ) : null}
+        ListEmptyComponent={emptyState}
+      />
+    </View>
   );
 }
-const styles = StyleSheet.create({ screen: { flex: 1, backgroundColor: colors.background }, list: { padding: 16, paddingBottom: 28, gap: 12 }, heading: { marginBottom: -8 }, subtitle: { color: colors.textSecondary, marginBottom: 4 }, opportunity: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 }, opportunityContent: { flexDirection: 'row', alignItems: 'center', gap: 12 }, iconBadge: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.primaryLight, alignItems: 'center', justifyContent: 'center' }, copy: { flex: 1, gap: 3 }, opportunityTitle: { color: colors.text }, opportunityText: { color: colors.textSecondary } });
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.background, paddingHorizontal: 18, paddingTop: spacing.md },
+  heading: { marginBottom: spacing.md, gap: 3 },
+  title: { color: colors.text },
+  meta: { color: colors.textSecondary, lineHeight: 19 },
+  search: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 16, marginBottom: spacing.md },
+  searchInput: { minHeight: 46 },
+  filters: { gap: 8, paddingRight: 10, paddingBottom: spacing.sm },
+  chip: { backgroundColor: colors.surface, borderColor: colors.border },
+  selectedChip: { backgroundColor: colors.primaryLight },
+  results: { paddingTop: spacing.sm, paddingBottom: 24 },
+  emptyResults: { flexGrow: 1, paddingTop: spacing.sm, paddingBottom: 24 },
+  resultHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.sm },
+  sortLabel: { color: colors.text },
+  separator: { height: 10 },
+  state: { flex: 1, minHeight: 190, justifyContent: 'center', alignItems: 'center', gap: 9, padding: 22 },
+  stateCard: { backgroundColor: colors.surface, borderColor: colors.border, marginTop: spacing.md },
+  stateContent: { alignItems: 'center', gap: 8 },
+  emptyTitle: { color: colors.text },
+});

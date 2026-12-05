@@ -1,12 +1,12 @@
 export const colors = {
   primary: '#1D704B',
   primaryDark: '#15583B',
-  primaryLight: '#E7F3EB',
-  background: '#F5F7F4',
+  primaryLight: '#F0FCEE',
+  background: '#FFFFFF',
   surface: '#FFFFFF',
   text: '#18231D',
   textSecondary: '#65736A',
-  border: '#DFE6E0',
+  border: '#E6E9E6',
   danger: '#B53E35',
   accent: '#C8D98B',
   arc: {

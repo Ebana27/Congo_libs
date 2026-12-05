@@ -1,17 +1,17 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Image, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Appbar, Button, Card, Chip, IconButton, Snackbar, Surface, Text } from 'react-native-paper';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 
-import { colors } from '../../src/constants/themes';
+import { colors, radii, spacing } from '../../src/constants/themes';
 import { getCall } from '../../src/services/api/congolibsAPI';
 import { downloadDocumentWithLicense } from '../../src/services/api/extendedAPI';
 import { logStep, logWarn } from '../../src/utils/logger';
 
-const TYPE_LABELS = { livre: 'Livre', concours: 'Concours', bac: 'Bac' };
-
+const COVER_IMAGE = require('../../assets/images/books/congolibs-sample-cover.jpg');
+const TYPE_LABELS = { livre: 'Livre', concours: 'Concours', bac: 'Examen' };
 const asString = (value) => (Array.isArray(value) ? value[0] : value || '');
 
 export default function DocumentDetailScreen() {
@@ -94,42 +94,46 @@ export default function DocumentDetailScreen() {
     <View style={styles.container}>
       <Appbar.Header style={styles.appbar} elevated={false}>
         <Appbar.BackAction onPress={() => router.back()} />
-        <Appbar.Content title="Détail du document" titleStyle={styles.appbarTitle} />
+        <Appbar.Content title="Document" titleStyle={styles.appbarTitle} />
+        <IconButton icon={favorite ? 'heart' : 'heart-outline'} iconColor={favorite ? colors.primary : colors.text} onPress={() => setFavorite((value) => !value)} accessibilityLabel={favorite ? 'Retirer des favoris locaux' : 'Ajouter aux favoris locaux'} />
         <IconButton icon="share-variant-outline" onPress={handleShare} accessibilityLabel="Partager" />
       </Appbar.Header>
       {loading && !doc ? (
-        <View style={styles.loading}><ActivityIndicator size="large" /></View>
+        <View style={styles.loading}><ActivityIndicator size="large" color={colors.primary} /></View>
       ) : (
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-          <Surface style={styles.cover} elevation={0}>
-            <MaterialCommunityIcons name="book-open-page-variant-outline" size={64} color={colors.primary} />
-            <Text variant="labelMedium" style={styles.coverLabel}>CONGOLIBS</Text>
+          <Surface style={styles.coverFrame} elevation={0}>
+            <Image source={COVER_IMAGE} style={styles.cover} resizeMode="cover" accessibilityLabel="Illustration fictive de couverture CongoLibs" />
           </Surface>
           <View style={styles.heading}>
-            {type ? <Chip compact icon="tag-outline" style={styles.chip}>{TYPE_LABELS[type] || type}</Chip> : null}
+            <View style={styles.metadataRow}>
+              {type ? <Chip compact icon="tag-outline" style={styles.chip}>{TYPE_LABELS[type] || type}</Chip> : null}
+              {date ? <Text variant="bodySmall" style={styles.meta}>Ajouté le {date}</Text> : null}
+            </View>
             <Text variant="headlineSmall" style={styles.title}>{name}</Text>
-            {date ? <Text variant="bodyMedium" style={styles.meta}>Ajouté le {date}</Text> : null}
           </View>
-          <Card mode="outlined" style={styles.infoCard}>
-            <Card.Content>
-              <Text variant="titleMedium" style={styles.sectionTitle}>À propos</Text>
-              <Text variant="bodyMedium" style={styles.body}>Consultez ou téléchargez ce document depuis la bibliothèque Congolibs.</Text>
+          <Card mode="contained" style={styles.infoCard}>
+            <Card.Content style={styles.infoContent}>
+              <View style={styles.infoIcon}><MaterialCommunityIcons name="book-open-page-variant-outline" size={21} color={colors.primaryDark} /></View>
+              <View style={styles.infoCopy}>
+                <Text variant="titleSmall" style={styles.sectionTitle}>À propos</Text>
+                <Text variant="bodySmall" style={styles.body}>Consultez ce document ou tentez de l’enregistrer sur votre appareil.</Text>
+              </View>
             </Card.Content>
           </Card>
           <View style={styles.actions}>
-            <Button mode="contained" icon="book-open-variant" loading={reading} disabled={reading || downloading} onPress={handleRead} contentStyle={styles.primaryButton}>Lire</Button>
-            <Button mode="outlined" icon="download-outline" loading={downloading} disabled={reading || downloading} onPress={handleDownload} contentStyle={styles.secondaryButton}>Télécharger</Button>
+            <Button mode="contained" icon="book-open-variant" loading={reading} disabled={reading || downloading} onPress={handleRead} contentStyle={styles.actionButton} style={styles.action}>
+              Lire
+            </Button>
+            <Button mode="outlined" icon="download-outline" loading={downloading} disabled={reading || downloading} onPress={handleDownload} contentStyle={styles.actionButton} style={styles.action}>
+              Télécharger
+            </Button>
           </View>
-          <Text variant="bodySmall" style={styles.licenseNote}>Si le serveur demande une licence d’accès, l’application la réclame puis retente le téléchargement.</Text>
-          <Card mode="outlined" style={styles.localCard}>
-            <Card.Content style={styles.localRow}>
-              <View style={styles.localCopy}>
-                <Text variant="titleSmall">Favori sur cet appareil</Text>
-                <Text variant="bodySmall" style={styles.meta}>Ce réglage est local et n’est pas synchronisé.</Text>
-              </View>
-              <IconButton icon={favorite ? 'heart' : 'heart-outline'} iconColor={favorite ? colors.primary : colors.textSecondary} onPress={() => setFavorite((value) => !value)} accessibilityLabel={favorite ? 'Retirer des favoris locaux' : 'Ajouter aux favoris locaux'} />
-            </Card.Content>
-          </Card>
+          <Text variant="bodySmall" style={styles.licenseNote}>La lecture et le téléchargement nécessitent l’autorisation du serveur. Une erreur de licence doit être résolue côté API.</Text>
+          <View style={styles.localNote}>
+            <MaterialCommunityIcons name={favorite ? 'heart' : 'heart-outline'} size={18} color={colors.primaryDark} />
+            <Text variant="bodySmall" style={styles.meta}>{favorite ? 'Ajouté aux favoris sur cet appareil.' : 'Les favoris sont enregistrés uniquement sur cet appareil.'}</Text>
+          </View>
         </ScrollView>
       )}
       <Snackbar visible={Boolean(notice)} onDismiss={() => setNotice('')} duration={4000}>{notice}</Snackbar>
@@ -140,23 +144,25 @@ export default function DocumentDetailScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   appbar: { backgroundColor: colors.background },
-  appbarTitle: { fontSize: 18 },
+  appbarTitle: { color: colors.text, fontSize: 18 },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  content: { padding: 20, paddingBottom: 36, gap: 18 },
-  cover: { height: 190, borderRadius: 24, backgroundColor: colors.primaryLight, alignItems: 'center', justifyContent: 'center', gap: 10 },
-  coverLabel: { color: colors.primaryDark, letterSpacing: 2 },
-  heading: { alignItems: 'flex-start', gap: 8 },
+  content: { alignItems: 'center', paddingHorizontal: 20, paddingTop: spacing.sm, paddingBottom: 36, gap: spacing.md },
+  coverFrame: { width: 164, height: 224, overflow: 'hidden', borderRadius: radii.md, backgroundColor: colors.primaryLight, elevation: 4 },
+  cover: { width: '100%', height: '100%' },
+  heading: { width: '100%', alignItems: 'center', gap: 8 },
+  metadataRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   chip: { backgroundColor: colors.primaryLight },
-  title: { color: colors.text },
-  meta: { color: colors.textSecondary },
-  infoCard: { borderColor: colors.border, backgroundColor: colors.surface },
-  sectionTitle: { marginBottom: 8, color: colors.text },
-  body: { color: colors.textSecondary, lineHeight: 22 },
-  actions: { gap: 10 },
-  primaryButton: { minHeight: 50 },
-  secondaryButton: { minHeight: 50, borderColor: colors.primary },
-  licenseNote: { color: colors.textSecondary, lineHeight: 19 },
-  localCard: { borderColor: colors.border, backgroundColor: colors.surface },
-  localRow: { flexDirection: 'row', alignItems: 'center' },
-  localCopy: { flex: 1, gap: 4 },
+  title: { color: colors.text, textAlign: 'center' },
+  meta: { color: colors.textSecondary, lineHeight: 19 },
+  infoCard: { width: '100%', backgroundColor: colors.primaryLight, borderRadius: radii.md },
+  infoContent: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  infoIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  infoCopy: { flex: 1, gap: 4 },
+  sectionTitle: { color: colors.text },
+  body: { color: colors.textSecondary, lineHeight: 19 },
+  actions: { width: '100%', flexDirection: 'row', gap: 10 },
+  action: { flex: 1, borderRadius: radii.pill },
+  actionButton: { minHeight: 48, paddingHorizontal: 3 },
+  licenseNote: { width: '100%', color: colors.textSecondary, lineHeight: 19 },
+  localNote: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 9, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.sm },
 });

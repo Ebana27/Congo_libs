@@ -1,6 +1,6 @@
 # CONTEXTE — CongoLibs Expo
 
-> Document de reprise pour les prochains agents. À mettre à jour après chaque étape notable, décision UX, découverte API ou vérification. Dernière mise à jour : 2026-12-03.
+> Document de reprise pour les prochains agents. À mettre à jour après chaque étape notable, décision UX, découverte API ou vérification. Dernière mise à jour : 2026-12-05.
 
 ## Mission et limites
 
@@ -99,3 +99,13 @@ Au moment des tests, les téléchargements/lectures n’étaient pas validés : 
 ## Commit et push — 3 décembre 2026
 
 À la demande explicite de l’utilisateur, la refonte cliente et le rapport à Morel Ibeaho ont été commités sous `2295f2d` (`Refine CongoLibs UI and document API diagnostics`) et poussés avec succès sur `origin/main` du dépôt `Ebana27/Congo_libs`. Le commit ne touche qu’à `App/`. Ce push livre les changements et le diagnostic; il ne signifie pas que la lecture/téléchargement fonctionne déjà, puisque CORS bloque le Web et qu’aucun essai mobile authentifié n’a été possible.
+
+## Refonte mobile depuis les maquettes — 5 décembre 2026
+
+L’archive `congolibs_interface.zip` fournie par l’utilisateur a été examinée. Les références SVG présentent une interface claire vert/blanc : filtres en pastilles, couvertures portrait, catalogue Explorer en liste, fiche documentaire illustrée et navigation basse à quatre entrées. Les écrans TV, montre et ordinateur de l’archive ne sont pas implémentés dans cette passe.
+
+L’accueil (`app/(tabs)/index.js`) garde le chargement API et ajoute une présentation par filtres, dernier ajout et ressources récentes. `discovery.js` devient Explorer avec recherche et filtres locaux sur le catalogue réel; `search.js` adopte ce vocabulaire. La fiche `app/document/[id].js` a une hiérarchie plus claire tout en conservant ses actions existantes. `BookCard` et `DocumentListItem` utilisent une couverture locale lorsqu’aucune image réelle n’est fournie. La barre d’onglets est ordonnée Accueil → Explorer → Ajouter → Profil; la route Bibliothèque est conservée mais masquée dans la barre, Explorer affichant déjà le catalogue complet. Les fonds globaux passent au blanc et les surfaces secondaires au vert très pâle; le vert principal reste sombre pour garder un contraste correct avec le texte blanc.
+
+Couverture d’exemple générée à partir de l’icône CongoLibs et optimisée en JPEG portrait 600×900 (~48 Ko), dans `assets/images/books/congolibs-sample-cover.jpg`. Cette image est fictive et ne simule aucune fiche : aucun faux titre, auteur, avis ou statistique n’est ajouté aux réponses/catalogues API. Aucun endpoint, flux backend ou autre dossier que `App/` n’est modifié.
+
+Vérifications du 5 décembre : `git diff --check` passe; `npx expo export --platform web --output-dir /tmp/congolibs-ui-web-final` passe; `npx expo export --platform android --no-bytecode --output-dir /tmp/congolibs-ui-android-final` passe et inclut l’asset JPEG. Ces exports valident le bundling seulement, pas le rendu sur appareil, l’authentification, CORS, ni le fonctionnement des téléchargements ou du lecteur. Commit et push de cette passe à consigner ci-dessous.
