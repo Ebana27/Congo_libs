@@ -9,6 +9,55 @@ from rest_framework.test import APITestCase
 from apps.users.models import User
 
 
+class PasswordChangeApiTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="passwordreader",
+            email="passwordreader@example.com",
+            password="OriginalPass123!",
+        )
+        self.client.force_authenticate(user=self.user)
+
+    def test_authenticated_user_can_change_password(self):
+        response = self.client.post(
+            "/api/v1/users/auth/password/change/",
+            {
+                "new_password1": "UpdatedPass456!",
+                "new_password2": "UpdatedPass456!",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("UpdatedPass456!"))
+
+    def test_mismatched_passwords_return_validation_error(self):
+        response = self.client.post(
+            "/api/v1/users/auth/password/change/",
+            {
+                "new_password1": "UpdatedPass456!",
+                "new_password2": "DifferentPass789!",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("OriginalPass123!"))
+
+    def test_rejected_password_returns_validation_error(self):
+        response = self.client.post(
+            "/api/v1/users/auth/password/change/",
+            {"new_password1": "123", "new_password2": "123"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("OriginalPass123!"))
+
+
 class GoogleAuthTests(APITestCase):
     def _mock_google_payload(self, email="user@example.com"):
         return {
