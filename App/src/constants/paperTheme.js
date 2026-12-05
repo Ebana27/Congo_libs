@@ -32,7 +32,7 @@ export const paperTheme = {
   colors: {
     ...MD3LightTheme.colors,
     primary: colors.primary,
-    onPrimary: colors.surface,
+    onPrimary: '#0B2B07',
     primaryContainer: colors.primaryLight,
     onPrimaryContainer: colors.primaryDark,
     secondary: '#79984A',

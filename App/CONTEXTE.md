@@ -117,3 +117,22 @@ Commit de cette passe : `4c4db05` (`Refine CongoLibs mobile UI from mockups`), p
 La capture fournie par l’utilisateur montre en haut une bande noire dans la zone de la barre d’état Android. Le layout racine demandait une barre transparente/translucide, laissant visible le fond natif noir. Le runtime affiche maintenant une barre non translucide avec la couleur de fond du thème (`#FFFFFF`) et les icônes système sombres; `app.json` répète les mêmes réglages via `androidStatusBar`. L’objectif est de garder heure et icônes visibles sur fond blanc, pas de masquer la barre.
 
 Vérification : `npx expo config --type public --json` restitue `dark-content`, `#FFFFFF` et `translucent: false`; exports Expo Web et Android JS (`--no-bytecode`) réussis; `git diff --check` passe. Ces vérifications confirment le paramétrage et le bundling seulement : aucun appareil/émulateur Android n’est disponible ici, donc le rendu visuel final reste à confirmer sur le téléphone (redémarrer/recharger l’application; les valeurs natives d’`app.json` peuvent nécessiter une reconstruction si l’ancien binaire est utilisé).
+
+
+## Reprise de la fidélité aux maquettes — 5 décembre 2026
+
+L’utilisateur a signalé que la première passe d’interface (`4c4db05`) n’était pas assez fidèle et a demandé de recommencer sans interprétation personnelle. Les références sont les SVG de `congolibs_interface.zip`, en particulier `congolibs_design.svg` et `congolibs_design (1).svg`; la capture WhatsApp jointe n’a pas été rouverte. Le point de départ Git était `main`, propre et alignée avec `origin/main` sur `3c9ab2e` (correctif StatusBar déjà poussé).
+
+La nouvelle passe corrige uniquement les écrans mobiles représentés dans les SVG :
+
+- Accueil : marque CongoLibs, recherche et profil, six filtres `Tous`, `BEPC`, `BAC`, `Concours`, `Livres`, `Fac`, puis `Dernier ajout` et `Les plus consultés` en grille de trois colonnes.
+- Explorer : recherche en premier, filtres `Terminale`, `Mathématiques`, `Année` et `Gratuit`, nombre de résultats, tri par date et liste verticale. Le titre de page et la barre de marque qui ne figuraient pas dans la maquette ont été retirés.
+- Fiche documentaire : retour et favori, couverture, titre, métadonnées réellement présentes, actions `Lire` et `Télécharger`, recommandations conditionnelles et barre basse à quatre icônes.
+- Navigation : quatre icônes seulement, sans libellés; l’onglet sélectionné reçoit un fond vert très pâle. La StatusBar blanche du commit `3c9ab2e` est conservée.
+- Palette : vert vif `#2ECC1F`, logo vert `#22B514`, fond blanc, fond de carte `#F0FCEE`, pastilles gris clair et texte sombre.
+
+Les contenus chiffrés et fiches d’exemple des maquettes (notes, avis, pages, taille PDF, nombre de lectures, sujets, gratuité) ne sont pas injectés comme vérités de l’API. Les métadonnées complémentaires ne sont affichées que si elles sont réellement présentes dans les objets reçus; la seule illustration fictive reste `assets/images/books/congolibs-sample-cover.jpg`. La section « Les plus consultés » utilise uniquement des documents du catalogue; faute d’un indicateur de consultation confirmé dans la documentation locale, aucune statistique ni classement de popularité n’est inventé, et l’ordre réel de popularité n’est pas vérifié. Le GET public de catalogue tenté depuis le sandbox n’a pas abouti à cause d’une fermeture TLS, sans modifier ni appeler une route d’écriture.
+
+Aucun endpoint, contrat backend, dossier hors `App/` ou donnée locale de démonstration n’a été ajouté. Les actions Lire/Télécharger et les appels existants restent inchangés; ils ne sont pas validés par un essai authentifié dans cette passe.
+
+Vérifications : `git diff --check` passe; `npx expo export --platform web --output-dir /tmp/congolibs-fidelity-web` passe; `npx expo export --platform android --no-bytecode --output-dir /tmp/congolibs-fidelity-android` passe. Ce sont des vérifications de bundle, pas un test visuel sur téléphone ni un test du backend. Commit/push à consigner après l’envoi.

@@ -1,18 +1,17 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { memo, useState } from 'react';
 import { Tabs } from 'expo-router';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import Header from '../../src/components/shared/Header';
 import ArcAddMenu, { useTabBarMetrics } from '../../src/components/shared/ArcAddMenu';
 import { colors } from '../../src/constants/themes';
-import { Pressable, StyleSheet, View } from 'react-native';
 
-const HomeIcon = memo(({ color, size }) => <MaterialCommunityIcons name="home-outline" color={color} size={size} />);
-const CompassIcon = memo(({ color, size }) => <MaterialCommunityIcons name="compass-outline" color={color} size={size} />);
-const UserIcon = memo(({ color, size }) => <MaterialCommunityIcons name="account-outline" color={color} size={size} />);
-const AddTabIcon = memo(({ open, color, size }) =>
-  open ? <MaterialCommunityIcons name="close" color={color} size={size} /> : <MaterialCommunityIcons name="plus" color={color} size={size} />
-);
+const TabIcon = memo(({ name, color, size, focused }) => (
+  <View style={[styles.iconContainer, focused && styles.iconContainerFocused]}>
+    <MaterialCommunityIcons name={name} color={color} size={size} />
+  </View>
+));
 
 export default function TabsLayout() {
   const [arcOpen, setArcOpen] = useState(false);
@@ -22,12 +21,12 @@ export default function TabsLayout() {
     <View style={styles.root}>
       <Tabs
         screenOptions={({ route }) => ({
-          headerShown: route.name !== 'index',
+          headerShown: !['index', 'discovery'].includes(route.name),
           header: () => <Header />,
           freezeOnBlur: true,
           sceneStyle: { backgroundColor: colors.background },
-          tabBarActiveTintColor: colors.primaryDark,
-          tabBarInactiveTintColor: colors.textSecondary,
+          tabBarActiveTintColor: '#0B2B07',
+          tabBarInactiveTintColor: '#777777',
           tabBarStyle: {
             backgroundColor: colors.surface,
             height: tabBar.height,
@@ -35,24 +34,18 @@ export default function TabsLayout() {
             paddingBottom: tabBar.paddingBottom,
             elevation: 0,
             borderTopWidth: 0.5,
-            borderTopColor: '#cdcdcd',
+            borderTopColor: '#E8ECE8',
           },
           tabBarButton: (props) => (
             <Pressable
               {...props}
               android_ripple={null}
-              style={[props.style, ({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })]}
+              style={[props.style, ({ pressed }) => ({ opacity: pressed ? 0.72 : 1 })]}
             />
           ),
-          tabBarShowLabel: true,
-          tabBarLabelStyle: {
-            fontSize: 10.5,
-            fontFamily: 'Poppins-Medium',
-            marginTop: 2,
-            includeFontPadding: false,
-          },
-          tabBarIconStyle: { marginTop: 0, marginBottom: 0 },
-          tabBarItemStyle: { paddingHorizontal: 2, paddingVertical: 4 },
+          tabBarShowLabel: false,
+          tabBarIconStyle: { margin: 0 },
+          tabBarItemStyle: { paddingHorizontal: 2, paddingVertical: 2 },
           tabBarHideOnKeyboard: true,
         })}
       >
@@ -60,22 +53,22 @@ export default function TabsLayout() {
           name="index"
           options={{
             title: 'Accueil',
-            tabBarIcon: ({ color, size }) => <HomeIcon color={color} size={size} />,
+            tabBarIcon: ({ color, size, focused }) => <TabIcon name="home-outline" color={color} size={size} focused={focused} />,
           }}
         />
         <Tabs.Screen
           name="discovery"
           options={{
             title: 'Explorer',
-            tabBarIcon: ({ color, size }) => <CompassIcon color={color} size={size} />,
+            tabBarIcon: ({ color, size, focused }) => <TabIcon name="compass-outline" color={color} size={size} focused={focused} />,
           }}
         />
         <Tabs.Screen
           name="add"
           options={{
-            title: '',
+            title: 'Ajouter',
             tabBarAccessibilityLabel: arcOpen ? "Fermer le menu d'ajout" : "Ouvrir le menu d'ajout",
-            tabBarIcon: ({ color, size }) => <AddTabIcon open={arcOpen} color={color} size={size} />,
+            tabBarIcon: ({ color, size, focused }) => <TabIcon name={arcOpen ? 'close' : 'plus'} color={color} size={size} focused={focused} />,
           }}
           listeners={{
             tabPress: (event) => {
@@ -88,13 +81,10 @@ export default function TabsLayout() {
           name="profil"
           options={{
             title: 'Profil',
-            tabBarIcon: ({ color, size }) => <UserIcon color={color} size={size} />,
+            tabBarIcon: ({ color, size, focused }) => <TabIcon name="account-outline" color={color} size={size} focused={focused} />,
           }}
         />
-        <Tabs.Screen
-          name="library"
-          options={{ href: null, title: 'Bibliothèque' }}
-        />
+        <Tabs.Screen name="library" options={{ href: null, title: 'Bibliothèque' }} />
       </Tabs>
       <ArcAddMenu open={arcOpen} onRequestClose={() => setArcOpen(false)} />
     </View>
@@ -103,4 +93,6 @@ export default function TabsLayout() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  iconContainer: { width: 46, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 20 },
+  iconContainerFocused: { backgroundColor: colors.primaryLight },
 });

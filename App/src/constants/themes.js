@@ -1,16 +1,16 @@
 export const colors = {
-  primary: '#1D704B',
-  primaryDark: '#15583B',
+  primary: '#2ECC1F',
+  primaryDark: '#22B514',
   primaryLight: '#F0FCEE',
   background: '#FFFFFF',
   surface: '#FFFFFF',
-  text: '#18231D',
-  textSecondary: '#65736A',
-  border: '#E6E9E6',
+  text: '#111111',
+  textSecondary: '#666666',
+  border: '#E8ECE8',
   danger: '#B53E35',
   accent: '#C8D98B',
   arc: {
-    add: '#1D704B',
+    add: '#2ECC1F',
     feedback: '#79984A',
     share: '#567E9A',
   },
@@ -29,7 +29,7 @@ export const typography = {
   subtitle: { fontFamily: fonts.poppinsSemiBold, fontSize: 18, lineHeight: 26, color: colors.text, includeFontPadding: false },
   body: { fontFamily: fonts.poppinsRegular, fontSize: 15, lineHeight: 23, color: colors.text, includeFontPadding: false },
   caption: { fontFamily: fonts.poppinsRegular, fontSize: 12, lineHeight: 18, color: colors.textSecondary, includeFontPadding: false },
-  button: { fontFamily: fonts.poppinsSemiBold, fontSize: 14, color: colors.surface, includeFontPadding: false },
+  button: { fontFamily: fonts.poppinsSemiBold, fontSize: 14, color: '#0B2B07', includeFontPadding: false },
 };
 
 export const spacing = {
