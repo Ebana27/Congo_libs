@@ -29,9 +29,9 @@ La modification de profil actuelle est locale à l’appareil et ne synchronise 
 
 ## API et limites Web
 
-La documentation de référence est [Swagger](https://ledevfreelance.pythonanywhere.com/api/docs/) et le [schéma OpenAPI live](https://ledevfreelance.pythonanywhere.com/api/schema/?format=json). Les documents publics sont chargés depuis `GET /api/v1/documents/`. Le téléchargement utilise `GET /api/mobile/documents/{document_id}/download/` avec `Authorization: Token …`. Le schéma ne précise pas le type de contenu ni le corps de réponse de cette route; l’app s’attend à recevoir un fichier PDF.
+La documentation de référence est [Swagger](https://ledevfreelance.pythonanywhere.com/api/docs/) et le [schéma OpenAPI live](https://ledevfreelance.pythonanywhere.com/api/schema/?format=json). Les documents publics sont chargés depuis `GET /api/v1/documents/`. Le téléchargement mobile DRM enregistre d’abord l’appareil (`POST /api/mobile/devices/register/`), demande une licence (`POST /api/mobile/documents/{document_id}/license/` avec `device_uuid`), puis fournit son identifiant à `GET /api/mobile/documents/{document_id}/download/?license=…`. La réponse est un flux chiffré `application/octet-stream`, pas un PDF directement lisible.
 
-**Limite Web connue :** lors du dernier audit, les réponses publiques ne contenaient pas `Access-Control-Allow-Origin`. Un navigateur bloque donc les appels API jusqu’à ce que le backend autorise l’origine Web utilisée. Le build Web compile indépendamment de ce blocage. Aucun fichier de la branche `backend` n’a été modifié.
+**CORS Web :** le backend doit autoriser l’origine exacte de l’application Web via `CORS_ALLOWED_ORIGINS`. Les origines de développement `localhost:8081`/`127.0.0.1:8081` et le site `https://congolibs.netlify.app` sont prévues dans la configuration par défaut; une valeur définie sur PythonAnywhere doit les inclure ou déclarer l’origine de production réellement utilisée. Les appels API doivent répondre correctement aux prévols `OPTIONS`.
 
 Voir [API_DOC.md](./API_DOC.md) pour les méthodes, l’authentification et les contrats incomplets. Voir [CONTEXTE.md](./CONTEXTE.md) pour les décisions de refonte et l’état de reprise.
 

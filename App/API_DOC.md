@@ -1,6 +1,6 @@
 # API CongoLibs — couverture cliente
 
-Document établi à partir du schéma OpenAPI 3.0.3 / API 1.0.0 relu le 1er décembre 2026. Le schéma live expose **44 chemins et 66 opérations HTTP**. Les appels restent dans l’application cliente `App/`; aucun fichier backend n’est modifié.
+Document établi à partir du schéma OpenAPI 3.0.3 / API 1.0.0 relu le 1er décembre 2026 et vérifié le 5 décembre 2026 contre l’implémentation backend locale pour le DRM mobile. Le schéma live expose **44 chemins et 66 opérations HTTP**, mais ne décrit pas encore tous les corps et réponses DRM. Les contrats DRM ci-dessous proviennent du code backend et doivent être comparés au déploiement avant toute mise en production.
 
 - Swagger : [documentation API](https://ledevfreelance.pythonanywhere.com/api/docs/)
 - Schéma : [OpenAPI JSON](https://ledevfreelance.pythonanywhere.com/api/schema/?format=json)
@@ -14,9 +14,15 @@ L’inscription appelle `POST /api/v1/users/auth/registration/`, puis propose la
 
 L’édition du profil envoie un `PATCH /api/v1/users/auth/user/` et met à jour le cache local. L’adresse e-mail reste non modifiable dans l’écran, conformément au contrat utilisé. L’écran Historique appelle `GET /api/v1/documents/telechargements/`. La connexion et la déconnexion standard de l’app continuent d’utiliser les opérations mobiles déjà présentes dans `congolibsAPI.js`. Le changement de mot de passe connecté utilise `POST /api/v1/users/auth/password/change/`.
 
-Le GET de téléchargement s’effectue sur `GET /api/mobile/documents/{document_id}/download/` avec le jeton. Les HTTP 400 rapportés contenaient une clé JSON `license`, sans valeur dans le log joint. Le client affiche désormais les erreurs par champ. Si cette clé est renvoyée, il tente une fois `POST /api/mobile/documents/{document_id}/license/` sans corps, puis retente une fois le GET. C’est une tentative best-effort fondée sur le nom des routes; OpenAPI ne documente ni le corps, ni la réponse, ni la sémantique ou le consentement associé. Ce flux n’a pas été testé contre le serveur et ne garantit pas de débloquer le téléchargement.
+Le téléchargement mobile DRM utilise les opérations suivantes, toutes protégées par `Authorization: Token <jeton>` et HTTPS :
 
-Le changement de mot de passe connecté envoie `{new_password1, new_password2}` à `POST /api/v1/users/auth/password/change/`, conformément au schéma OpenAPI qui limite chaque champ à 128 caractères. Le formulaire applique cette même limite. Le HTTP 500 signalé ne peut pas être expliqué par une discordance visible entre le corps client et le schéma; son diagnostic requiert les journaux serveur ou un message de réponse plus détaillé.
+1. `POST /api/mobile/devices/register/` avec `{device_uuid, label?}`. `device_uuid` est un UUID; `label` est facultatif. La réponse est `201` pour un nouvel appareil ou `200` pour un appareil déjà enregistré. Un appareil révoqué ou la limite d’appareils renvoie `403`.
+2. `POST /api/mobile/documents/{document_id}/license/` avec `{device_uuid}`. L’appareil doit appartenir à l’utilisateur connecté et être actif. La réponse `201` contient `license_id`, `document_id`, `device_uuid`, `content_key` (clé AES-256 encodée en Base64 URL-safe), `expires_at` et `server_time`. Une configuration de licence absente renvoie `503`; les limites de quota renvoient `403`.
+3. `GET /api/mobile/documents/{document_id}/download/?license={license_id}`. La licence doit appartenir à l’utilisateur, au document et à un appareil actif, et ne pas être révoquée ou expirée. La réponse réussie est un flux `application/octet-stream` : nonce AES-GCM de 12 octets, puis PDF filigrané chiffré et son tag d’authentification. Ce n’est pas un PDF lisible directement. Les réponses sensibles utilisent `Cache-Control: no-store, private`.
+4. `POST /api/mobile/licenses/{license_id}/renew/` renouvelle une licence non révoquée associée à un appareil actif; le corps est vide et la réponse reprend le schéma de licence.
+5. `POST /api/mobile/documents/{document_id}/screen-capture/` avec `{device_uuid, license_id}` enregistre un événement de capture associé à une licence valide.
+
+Les requêtes sans jeton sont rejetées (`401`). Les validations de corps ou de paramètres invalides renvoient `400`; le téléchargement sans paramètre `license` n’est pas une demande valide. Le client doit distinguer ces réponses des erreurs `403`, `502` (source de document indisponible), `503` (configuration/clé de licence) et `422` (PDF illisible). Le serveur ne demande actuellement aucun consentement DRM séparé : l’obtention d’une licence est déclenchée par l’action de téléchargement dans l’application.
 
 ## Inventaire complet des chemins et méthodes
 
@@ -24,11 +30,11 @@ Les wrappers sont répartis entre `src/services/api/congolibsAPI.js` (client ré
 
 ### Mobile — 5 chemins
 
-- `POST /api/mobile/devices/register/` — wrapper `registerMobileDevice`; corps générique facultatif selon le manque de schéma.
-- `GET /api/mobile/documents/{document_id}/download/` — parcours lecture/téléchargement relié à l’interface; l’ID attendu est un UUID.
-- `POST /api/mobile/documents/{document_id}/license/` — wrapper `createDocumentLicense`; déclenché une seule fois si le GET de téléchargement échoue avec la clé `license`; corps et sémantique non documentés, comportement non validé sur le serveur.
-- `POST /api/mobile/documents/{document_id}/screen-capture/` — wrapper `reportDocumentScreenCapture`; non déclenché par l’interface.
-- `POST /api/mobile/licenses/{license_id}/renew/` — wrapper `renewDocumentLicense`; non déclenché par l’interface.
+- `POST /api/mobile/devices/register/` — corps `{device_uuid, label?}`; enregistre ou met à jour l’appareil.
+- `GET /api/mobile/documents/{document_id}/download/?license={license_id}` — renvoie le document filigrané chiffré (`application/octet-stream`), pas un PDF en clair.
+- `POST /api/mobile/documents/{document_id}/license/` — corps `{device_uuid}`; délivre une licence et la clé de contenu.
+- `POST /api/mobile/documents/{document_id}/screen-capture/` — corps `{device_uuid, license_id}`; enregistre un événement de capture.
+- `POST /api/mobile/licenses/{license_id}/renew/` — renouvelle la licence associée à un appareil actif.
 
 ### Administration — 6 chemins
 
@@ -86,6 +92,8 @@ L’inscription par e-mail et les aliases mobiles sont deux chemins distincts da
 
 ## Limites et diagnostic des logs joints
 
-Le message `GET /documents/ status réseau` sous navigateur est compatible avec le problème CORS observé par un GET public en lecture seule : la réponse HTTP 200 ne contenait pas `Access-Control-Allow-Origin`. Le navigateur transforme alors souvent le refus CORS en erreur réseau. La correction appartient au backend; le client ne peut pas contourner proprement une politique CORS.
+Le prévol CORS de la liste de documents et de l’API mobile doit renvoyer `Access-Control-Allow-Origin` pour l’origine Web autorisée, ainsi que les méthodes et en-têtes demandés. Le client ne peut pas contourner une politique CORS. La liste `CORS_ALLOWED_ORIGINS` est configurée dans le backend; l’origine exacte de production doit aussi être présente dans l’environnement PythonAnywhere si cette variable y est définie.
 
-Les HTTP 400 du téléchargement rapportés dans le fichier joint portent une clé `license`. La valeur de l’erreur manque et OpenAPI n’explique pas le contrat de licence; il est donc impossible de confirmer le champ requis ou le parcours d’acceptation. Aucun appel d’écriture n’a été envoyé au backend durant cette reprise; aucun compte réel ni téléchargement autorisé n’a été testé.
+Le rapport signale également un HTTP 500 lors du changement de mot de passe, sans traceback. Les tests backend locaux couvrent maintenant le changement valide et les erreurs de validation; ils ne permettent pas d’identifier la cause du 500 observé sur PythonAnywhere. Consulter son Error log et obtenir la traceback de la requête concernée avant toute correction spécifique côté serveur.
+
+Le parcours client de téléchargement authentifié n’a pas été validé contre un compte réel. Un test de bout en bout doit confirmer le déploiement PythonAnywhere, la configuration de la clé DRM et que l’application enregistre l’appareil, demande une licence, puis reçoit et déchiffre le flux.

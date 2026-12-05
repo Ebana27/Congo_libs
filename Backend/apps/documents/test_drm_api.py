@@ -1,5 +1,6 @@
 import fitz
 from django.core.cache import cache
+from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -7,6 +8,49 @@ from unittest.mock import patch
 
 from apps.users.models import User
 from .models import Document, DocumentRead
+
+
+@override_settings(
+    CORS_ALLOWED_ORIGINS=[
+        "http://localhost:8081",
+        "https://congolibs.netlify.app",
+    ],
+    CORS_URLS_REGEX=r"^/api/.*$",
+)
+class ApiCorsTests(SimpleTestCase):
+    def _preflight(self, path, origin):
+        return self.client.options(
+            path,
+            HTTP_ORIGIN=origin,
+            HTTP_ACCESS_CONTROL_REQUEST_METHOD="GET",
+            HTTP_ACCESS_CONTROL_REQUEST_HEADERS="authorization,content-type",
+        )
+
+    def test_api_preflight_allows_web_and_expo_origins(self):
+        paths = ("/api/v1/documents/", "/api/mobile/devices/register/")
+        origins = ("http://localhost:8081", "https://congolibs.netlify.app")
+        for path in paths:
+            for origin in origins:
+                with self.subTest(path=path, origin=origin):
+                    response = self._preflight(path, origin)
+
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(response["Access-Control-Allow-Origin"], origin)
+                    self.assertIn("GET", response["Access-Control-Allow-Methods"])
+                    allowed_headers = response["Access-Control-Allow-Headers"].lower()
+                    self.assertIn("authorization", allowed_headers)
+                    self.assertIn("content-type", allowed_headers)
+
+    def test_api_preflight_does_not_allow_unknown_origin(self):
+        response = self._preflight("/api/mobile/devices/register/", "https://attacker.example")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("Access-Control-Allow-Origin", response)
+
+    def test_cors_is_limited_to_api_paths(self):
+        response = self._preflight("/admin/", "https://congolibs.netlify.app")
+
+        self.assertNotIn("Access-Control-Allow-Origin", response)
 
 
 class DocumentReaderApiTests(APITestCase):
